@@ -134,3 +134,7 @@ these cells are within a few cycles of the last recorded cycle.
 capacity `<= 0.8 x nominal + 0.005 Ah` (0.885 Ah). Everything else unchanged.
 *Status at the time of the change:* no model had been fit and no interval or coverage
 had been computed; only labels, features and the data summary had been generated.
+*Side effect (measured before evaluation):* the tolerance also moves labels of b2/b4
+cells, which already crossed 0.88 Ah, to the first cycle at or below 0.885 Ah. Versus
+BatteryLife labels: median shift -3 to -4 cycles in every batch (median -0.46%), largest
+-53 cycles (-2.9%, one b1 cell); at most 0.013 in log10 units. Agreement 2/169 identical.

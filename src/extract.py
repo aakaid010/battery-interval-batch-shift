@@ -45,6 +45,7 @@ def member_bytes(info):
     data = fetch_range(info.header_offset + 30 + nlen + elen, info.compress_size)
     if info.compress_type == zipfile.ZIP_DEFLATED:
         out = zlib.decompressobj(-15).decompress(data)
+        del data  # free compressed bytes right after decompressing
     elif info.compress_type == zipfile.ZIP_STORED:
         out = data
     else:
@@ -86,6 +87,38 @@ def summarise(d):
                 tmin=tmin, tmean=tmean, tmax=tmax, chg_t=chg_t), meta
 
 
+class RssMonitor:
+    """Samples this process's working set every 0.2 s; take_peak() returns and resets the max."""
+    def __init__(self):
+        import ctypes, threading
+        from ctypes import wintypes
+
+        class PMC(ctypes.Structure):
+            _fields_ = [("cb", wintypes.DWORD), ("PageFaultCount", wintypes.DWORD)] + [
+                (n, ctypes.c_size_t) for n in ("PeakWorkingSetSize", "WorkingSetSize", "QuotaPeakPagedPoolUsage",
+                                               "QuotaPagedPoolUsage", "QuotaPeakNonPagedPoolUsage",
+                                               "QuotaNonPagedPoolUsage", "PagefileUsage", "PeakPagefileUsage")]
+        self._pmc, self._c = PMC(), ctypes
+        self._pmc.cb = ctypes.sizeof(PMC)
+        self._h = ctypes.windll.kernel32.GetCurrentProcess()
+        self._get = ctypes.windll.psapi.GetProcessMemoryInfo
+        self.peak = 0
+        threading.Thread(target=self._loop, daemon=True).start()
+
+    def rss(self):
+        self._get(self._h, self._c.byref(self._pmc), self._pmc.cb)
+        return self._pmc.WorkingSetSize
+
+    def _loop(self):
+        while True:
+            self.peak = max(self.peak, self.rss())
+            time.sleep(0.2)
+
+    def take_peak(self):
+        p, self.peak = max(self.peak, self.rss()), 0
+        return p
+
+
 def main(out_dir):
     os.makedirs(out_dir, exist_ok=True)
     raw, f = open_remote(URL)
@@ -93,6 +126,7 @@ def main(out_dir):
     infos = sorted([i for i in z.infolist() if i.filename.endswith(".pkl")], key=lambda i: i.filename)
     print(f"{len(infos)} members", flush=True)
     done_bytes, t0 = 0, time.time()
+    mon = RssMonitor()
     for k, info in enumerate(infos):
         cid = os.path.basename(info.filename)[:-4]
         out = os.path.join(out_dir, cid + ".npz")
@@ -107,10 +141,15 @@ def main(out_dir):
         tmp = out + ".tmp.npz"
         np.savez_compressed(tmp, meta=np.array(json.dumps(meta, default=str)), **arrs)
         os.replace(tmp, out)
+        ncyc = len(arrs["cyc"])
+        del arrs, meta  # free this cell's data after saving
+        gc.collect()
+        peak = mon.take_peak()
         done_bytes += info.compress_size
         el = time.time() - t0
-        print(f"[{k+1}/{len(infos)}] {cid} cycles={len(arrs['cyc'])} "
-              f"{done_bytes/1e6:.0f}MB {done_bytes/1e6/el:.2f}MB/s", flush=True)
+        print(f"[{k+1}/{len(infos)}] {cid} cycles={ncyc} "
+              f"{done_bytes/1e6:.0f}MB {done_bytes/1e6/el:.2f}MB/s "
+              f"peak_rss_MB={peak/1e6:.0f} uncompressed_MB={info.file_size/1e6:.0f}", flush=True)
     print("DONE", flush=True)
 
 

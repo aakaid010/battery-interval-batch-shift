@@ -82,8 +82,11 @@ rank exceeds n, the interval is infinite (counted as covering, width = inf).
 * S3 protocol-cluster-held-out: each cell's charge protocol is converted to a 4-vector
   of SOC-weighted mean C-rate over the SOC windows 0-20, 20-40, 40-60, 60-80%. The
   stages of `charge_protocol` are taken in order: stage i spans from its `start_soc` to
-  the next stage's `start_soc`; the last listed stage spans to 80% SOC. (`start_soc`
-  values are percent.) Unique protocol vectors (one point per distinct protocol, not per
+  the next stage's `start_soc`; the last listed stage spans to 80% SOC. (`start_soc` is in
+  percent for b1-b3 and a fraction for b4; if all of a protocol's `start_soc` values are
+  `<= 1` they are multiplied by 100. Checked on protocol metadata only: b1-b3 have 2
+  stages, b4 has 4 stages starting at 0/20/40/60%. 77 distinct stage lists exist; the
+  MATR README says 81 protocols.) Unique protocol vectors (one point per distinct protocol, not per
   cell) are clustered with `KMeans(n_clusters=5, random_state=0, n_init=10)` on the
   unscaled C-rates (all features share the same unit). Each cluster is held out in turn.
   If the stage list of any protocol cannot be mapped this way, that is logged and the

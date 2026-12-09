@@ -103,6 +103,7 @@ def main(cells_csv, r1, pilot, figdir):
 
     # ---- comparison with pilot ----
     L.append("\n## Secondary: R1 (no IR features) vs pilot, all subsets\n")
+    L.append("Coverage is cell-weighted over runs (same definition as the pilot report); n = test cells per run.\n")
     L.append("| split | method | group | n | pilot coverage | R1 coverage | pilot width log10 | R1 width log10 |")
     L.append("|---|---|---|---|---|---|---|---|")
     for sp in ("S1", "S2", "S3"):
@@ -116,7 +117,11 @@ def main(cells_csv, r1, pilot, figdir):
                     if bb.coverage.isna().all():
                         continue
                     n = bb.n_test.mean()
-                    L.append(f"| {sp} | {lab} | {g_t}:{grp} | {n:.1f} | {f3(aa.coverage.mean())} | {f3(bb.coverage.mean())} | "
+
+                    def cov(d):  # cell-weighted, as in the pilot report
+                        d = d[d.n_applicable > 0]
+                        return (d.coverage * d.n_applicable).sum() / d.n_applicable.sum() if len(d) else np.nan
+                    L.append(f"| {sp} | {lab} | {g_t}:{grp} | {n:.1f} | {f3(cov(aa))} | {f3(cov(bb))} | "
                              f"{f3(aa.mean_width_log10.mean())} | {f3(bb.mean_width_log10.mean())} |")
     open(os.path.join(r1, "r1_report.md"), "w", encoding="utf-8").write("\n".join(L) + "\n")
     print("\n".join(L))

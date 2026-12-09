@@ -8,6 +8,7 @@ import numpy as np
 import pandas as pd
 from sklearn.cluster import KMeans
 
+EOL_TOL_AH = 0.005
 WINDOWS = [(0, 20), (20, 40), (40, 60), (60, 80)]
 DATES = {"b1": "2017-05-12", "b2": "2017-06-30", "b3": "2018-04-12", "b4": "2019-01-24"}
 
@@ -35,7 +36,8 @@ def protocol_vector(stages):
 
 
 def cycle_life(cyc, qd, nominal):
-    below = np.where(qd < 0.8 * nominal)[0]
+    # Deviation 1 (see docs/protocol.md): <= 80% of nominal + 0.005 Ah tolerance
+    below = np.where(qd <= 0.8 * nominal + EOL_TOL_AH)[0]
     return int(cyc[below[0]]) if below.size else None
 
 
@@ -99,7 +101,7 @@ def main(cells_dir, labels_json, out_dir):
         missing = [c for c in (2, 10, 100) if c not in set(int(x) for x in z["e_cyc"])]
         reason = None
         if cl is None:
-            reason = "never reaches 80% of nominal"
+            reason = "never reaches 80% of nominal (+0.005 Ah tolerance)"
         elif cl <= 100:
             reason = f"cycle life {cl} <= 100"
         elif missing:

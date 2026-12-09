@@ -121,3 +121,16 @@ Otherwise FAIL. Methods (b) and (c) and the elastic net are reported as secondar
 `results/pilot_runs.csv` (one row per split instance x model x method x seed x group),
 `results/per_cell.csv`, `results/pilot_report.md`, `figures/coverage_by_group.png`,
 `results/data_summary.md`, `results/dropped_cells.csv`.
+
+## Deviations (logged before any model fitting or coverage was computed)
+
+### Deviation 1 — end-of-life tolerance (2026-12-10)
+*Found:* running the label step with the strict rule (`capacity < 0.88 Ah`) dropped all
+81 cells of b1 and b3. Their recordings end exactly at the threshold: the last (and
+lowest) max discharge capacity is 0.8800–0.8834 Ah for every one of them (cycle 2–10
+capacity 1.05–1.10 Ah), i.e. testing stopped at end of life. BatteryLife's labels for
+these cells are within a few cycles of the last recorded cycle.
+*Change (approved by the PI):* cycle life = first `cycle_number` with max discharge
+capacity `<= 0.8 x nominal + 0.005 Ah` (0.885 Ah). Everything else unchanged.
+*Status at the time of the change:* no model had been fit and no interval or coverage
+had been computed; only labels, features and the data summary had been generated.

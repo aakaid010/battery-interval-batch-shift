@@ -53,9 +53,13 @@ def fit_models(X, y, seed):
     return {"enet": enet, "lgbm": point}, (qlo, qhi)
 
 
-def main(res_dir):
-    df = pd.read_csv(os.path.join(res_dir, "cells.csv"))
-    X = df[FEATURES].values
+def main(res_dir, cells_csv=None, features=None):
+    """cells_csv defaults to <res_dir>/cells.csv; features defaults to the pilot FEATURES."""
+    os.makedirs(res_dir, exist_ok=True)
+    features = list(FEATURES if features is None else features)
+    print("features:", features, flush=True)
+    df = pd.read_csv(cells_csv or os.path.join(res_dir, "cells.csv"))
+    X = df[features].values
     y = df["y"].values
     recs = []
     t0 = time.time()
@@ -122,4 +126,11 @@ def main(res_dir):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("res_dir")
+    ap.add_argument("--cells", default=None, help="cells.csv path (default <res_dir>/cells.csv)")
+    ap.add_argument("--drop-ir", action="store_true", help="R1: drop IR2 and IR100_minus_IR2")
+    a = ap.parse_args()
+    feats = [f for f in FEATURES if not (a.drop_ir and f in ("IR2", "IR100_minus_IR2"))]
+    main(a.res_dir, a.cells, feats)

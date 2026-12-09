@@ -16,7 +16,10 @@ def protocol_vector(stages):
     """SOC-weighted mean C-rate in each window. Returns (vector, mapped_ok, string)."""
     starts = [s.get("start_soc") for s in stages]
     rates = [s.get("rate_in_C") for s in stages]
-    desc = "-".join(f"{r}C@{s}" for r, s in zip(rates, starts))
+    if all(v is not None for v in starts) and max(starts) <= 1:  # b4 stores fractions, b1-b3 percent
+        starts = [100 * v for v in starts]
+    starts = [round(v, 6) if v is not None else None for v in starts]
+    desc = "-".join(f"{r}C@{s:g}" for r, s in zip(rates, starts))
     ok = all(v is not None for v in starts + rates) and starts[0] == 0 and all(
         np.diff(starts) >= 0) and max(starts) <= 80 and max(starts) > 1
     if ok:

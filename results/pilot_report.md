@@ -97,7 +97,7 @@ most of its intervals are infinite (next section).
 2. **Misses flip sign by batch:** b1 and b3 are under-predicted (true life above the
    interval in 41% and 39% of cell-runs); b2 and b4 are over-predicted (94% and 48% below).
    That looks like a per-batch offset (b1/b3 recordings stop at EOL while b2/b4 run past
-   it; b3 runs about 1.5 °C warmer in mean temperature; charge times differ), not noise.
+   it; mean cell temperature is 34.1 °C in b3 vs 32.5–33.6 °C in the others; mean charge time ranges 1,619–2,067 s by batch), not noise.
 3. **b4 internal resistance is all zeros** (cycles 1–100, all 45 cells; missing data stored as 0).
    IR2 and IR100−IR2 therefore act as a perfect b4 indicator. In S2, the b4 fold sees a
    value never seen in training. In S1/S3 the model can learn a b4 offset from it. My

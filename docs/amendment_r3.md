@@ -72,3 +72,16 @@ that same k. Otherwise FAIL. k = 8 is reported but cannot satisfy the gate.
 ## Outputs
 `results/r3/` (r3_runs.csv, r3_summary.csv, r3_report.md, r3_notes.md) and
 `figures/r3/` (coverage_vs_k.png).
+
+## Addendum (2026-12-10, after the R3 run): the R3 PASS does not count
+Recorded at the PI's direction. The R3 gate set only **lower** bounds on coverage
+(mean >= 0.85, every batch >= 0.80) and no bound on width or over-coverage. Method (iv)
+passed by over-covering: mean in-range coverage 0.977-0.996 (b2 1.000 at every k), with
+mean width 0.502 log10 at k = 1 and 0.356 at k = 5, against 0.221 for (i) (about 1.5-2.3x
+wider). This was a flaw in the gate design, not evidence that (iv) is calibrated. The R3
+results stay recorded as run, but the R3 gate verdict is **void**.
+
+From this point MATR is the **development** dataset; no further method changes are made
+on it. Confirmation moves to new BatteryLife datasets under a frozen protocol
+(`docs/protocol_confirmatory.md`), whose gate bounds coverage from above and below and
+caps width.

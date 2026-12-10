@@ -205,3 +205,47 @@ in those same datasets.
 | **Failed** | Mondrian-by-batch at this data size | 71-75% infinite intervals |
 | **Not reproduced** | "GPR intervals stay valid under a one-year shift" | Not valid under batch hold-out here (pooled over all held-out cells 0.633); the shift types may differ, and that study was not checked |
 | **Open** | Fixing batch-specific spread | b2 over-covers (0.97-1.00) and b3 under-covers under every corrected method on MATR |
+
+## 6. R4: missing baselines on MATR and a miss-direction diagnostic (added 2026-12-10; amendment committed before running)
+Protocol: `docs/amendment_r4.md` (commit db1bd8a, before any R4 code). Results: `results/r4/r4_report.md`,
+`r4_summary.csv`, `r4_runs.csv`, `r4_v_diag.csv`, `diag_confirmatory.csv`. Nothing above this section was changed;
+R4 does not alter any earlier verdict, and MATR evidence here is development evidence, not confirmation.
+Reproduction: (a), (i), (iii) recomputed in R4 match `results/r3/r3_runs.csv` run by run (5,600/5,600 rows, max
+deviation 1.1e-16); the confirmatory (a) model re-run matches all 3,000 stored `a_none` rows (max 1e-16).
+
+**Part 1, k = 5, MATR S2 in-range (means over the 4 held-out batches):**
+
+| method | mean coverage | worst batch | mean width | mean Winkler |
+|---|---|---|---|---|
+| (iii) honest recal. | 0.887 | 0.806 (b3) | 0.237 | 0.325 |
+| (v) weighted split conformal (k-independent) | 0.959 | 0.913 (b1) | inf (88.2% of intervals infinite; all of b2) | inf |
+| (vi) refit | 0.821 | 0.734 (b4) | 0.218 | 0.389 |
+| (vi-w) refit, labelled cells weight 5 | 0.828 | 0.720 (b4) | 0.217 | 0.377 |
+
+* **Pre-registered comparison: the claim "(iii) is the best calibrated few-shot method" HOLDS** as computed
+  (criterion 1, worst-batch coverage with infinite intervals excluded per the amendment: (iii) 0.806, (vi) 0.734,
+  (vi-w) 0.721, (v) has no finite interval in b2; criterion 2: (iii) is the only one of the four in [0.85, 0.95]).
+* **Caveat that matters:** the verdict depends on the amendment's rule for infinite intervals in criterion 1, which
+  was added when writing the amendment (it was not in the request). Counting infinite intervals as covering, (v)'s
+  worst batch is 0.913 > 0.806 and the claim would not hold. (v) reaches that coverage almost entirely through
+  infinite intervals: the batch classifier separates each held-out batch almost perfectly (in-sample AUC 0.95-1.00),
+  the Kish effective calibration size is 5.6-7.4 of 31-32, and the test point's own weight dominates.
+  Where (v) is finite, it covers only 0.43-0.83 of cells (b1, b3, b4).
+* Refitting LightGBM with the k labelled cells (weight 1 or 5) corrects less of the batch offset than (i)/(iii):
+  coverage rises with k (refit 0.590 at k = 1 to 0.857 at k = 8) but stays below (iii) at every k >= 2, and below
+  (i) bias correction (0.853) at k = 5.
+* Weighting the labelled cells 5x raises mean coverage at small k (k = 1: 0.633 vs 0.590), and the gain shrinks with k
+  (k = 5: 0.828 vs 0.821, with a lower worst batch, 0.720 vs 0.734; k = 8: 0.854 vs 0.857).
+
+**Part 2, method (a) on the confirmation sets (diagnostic only, no gate; in-range cells, 5 seeds):**
+* Tongji: miscentring as on MATR, with one-sided misses. Tongji1 is predicted too long (signed error +0.076;
+  97% of misses below the interval); Tongji3 too short (-0.204; all misses above; n = 9). Tongji2 is nearly
+  centred (-0.019; miss rate 0.086).
+* SNL 25C and 35C and ZN-coin package1: uncorrected intervals are infinite in all seeds (n_cal 6-8), so there are
+  no misses to diagnose. The offsets are still present: SNL 25C +0.069, SNL 35C -0.113, package1 +0.033, with mean
+  |error| 0.12-0.27, i.e. errors are large relative to the offsets.
+* ZN-coin package2 (n = 12): +0.101, miss rate 0.167, misses split 40% above / 60% below. Package3 (n = 10):
+  -0.049, one miss in 50 cell-seed pairs. SNL 15C (n = 4, not evaluable in the confirmatory test): +0.074.
+* Reading: one-sided miscentring, as on MATR, is seen in Tongji1 (n = 29) and Tongji3 (n = 9, small). Tongji2 is
+  nearly centred, ZN-coin package2 misses on both sides, and the infinite-baseline groups (SNL 25C/35C, package1)
+  cannot be assessed by miss direction.

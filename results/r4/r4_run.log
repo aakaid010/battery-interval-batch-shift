@@ -1,0 +1,28 @@
+Part 2 SNL: a_none rows checked 800 of 800; max |deviation| = 9.71e-17
+Part 2 Tongji: a_none rows checked 1100 of 1100; max |deviation| = 9.71e-17
+Part 2 ZN-coin: a_none rows checked 1100 of 1100; max |deviation| = 9.89e-17
+Part 1 b1 seed 0 (8s)
+Part 1 b1 seed 1 (17s)
+Part 1 b1 seed 2 (25s)
+Part 1 b1 seed 3 (33s)
+Part 1 b1 seed 4 (42s)
+Part 1 b1: R3 rows matched 1400 of 1400; max |deviation| = 1.11e-16
+Part 1 b2 seed 0 (9s)
+Part 1 b2 seed 1 (17s)
+Part 1 b2 seed 2 (25s)
+Part 1 b2 seed 3 (32s)
+Part 1 b2 seed 4 (41s)
+Part 1 b2: R3 rows matched 1400 of 1400; max |deviation| = 1.11e-16
+Part 1 b3 seed 0 (9s)
+Part 1 b3 seed 1 (17s)
+Part 1 b3 seed 2 (26s)
+Part 1 b3 seed 3 (34s)
+Part 1 b3 seed 4 (43s)
+Part 1 b3: R3 rows matched 1400 of 1400; max |deviation| = 1.11e-16
+Part 1 b4 seed 0 (8s)
+Part 1 b4 seed 1 (16s)
+Part 1 b4 seed 2 (24s)
+Part 1 b4 seed 3 (32s)
+Part 1 b4 seed 4 (40s)
+Part 1 b4: R3 rows matched 1400 of 1400; max |deviation| = 1.11e-16
+exit=0

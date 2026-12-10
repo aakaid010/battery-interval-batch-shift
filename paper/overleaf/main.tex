@@ -7,9 +7,9 @@
 \usepackage{tabularx}
 \usepackage{xcolor}
 \usepackage{adjustbox}
-\usepackage{pdflscape}
-\usepackage{afterpage}
+\usepackage{rotating}
 \usepackage{newunicodechar}
+\usepackage{textcomp}
 \usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
 \usepackage{orcidlink}
 
@@ -28,16 +28,17 @@
 \newunicodechar{∞}{\ensuremath{\infty}}
 \newunicodechar{₄}{\ensuremath{_4}}
 \newunicodechar{²}{\ensuremath{^2}}
+\newunicodechar{†}{\textsuperscript{\textdagger}}
 
-% Open-item markers ([cite], [verify], ...) stay visible in red; see TODO.md
+% Open-item markers ([cite], [verify], ...) and placeholders stay visible in red; see TODO.md
 \newcommand{\mk}[1]{\textcolor{red}{#1}}
 
-% Tables 1-4 are \input unchanged from tables/*.tex; this wrapper only shrinks a
-% tabular that is wider than the line, without touching the table files.
+% Tables are \input from tables/*.tex (written by make_exhibits.py); this wrapper sets single
+% spacing and shrinks a tabular that is larger than the space available.
 \newcommand{\inputtable}[1]{{%
-  \def\baselinestretch{1}% single-spaced tables despite the review option
+  \def\baselinestretch{1}\selectfont% single-spaced tables despite the review option
   \let\origtabular\tabular\let\endorigtabular\endtabular
-  \renewenvironment{tabular}{\begin{adjustbox}{max totalsize={\linewidth}{0.75\textheight}}\origtabular}{\endorigtabular\end{adjustbox}}%
+  \renewenvironment{tabular}{\begin{adjustbox}{max totalsize={\linewidth}{0.92\textwidth}}\origtabular}{\endorigtabular\end{adjustbox}}%
   \input{#1}}}
 
 % allow a little extra interword space so long file paths inside markers do not overrun the margin
@@ -49,7 +50,7 @@
 
 \begin{frontmatter}
 
-\title{\mk{[Title to be added]}}
+\title{Conformal intervals for battery cycle-life prediction fail under batch shift: a pre-registered study of few-shot recalibration}
 
 \author[cuet]{Kazi Ahsan Ahmed Akaid\corref{cor1}\,\orcidlink{0009-0004-2553-1243}}
 \ead{akaid0001@gmail.com}
@@ -65,8 +66,17 @@
 %             city={City},
 %             country={Country}}
 
+% Highlights: 3-5 bullets, at most 85 characters each (including spaces)
+\begin{highlights}
+\item \mk{[Highlight 1: at most 85 characters]}
+\item \mk{[Highlight 2: at most 85 characters]}
+\item \mk{[Highlight 3: at most 85 characters]}
+\item \mk{[Highlight 4 (optional): at most 85 characters]}
+\item \mk{[Highlight 5 (optional): at most 85 characters]}
+\end{highlights}
+
 \begin{abstract}
-Early-life prediction of lithium-ion cell cycle life is used to screen charging protocols and cell designs, and conformal prediction intervals are increasingly used to state how far such predictions can be trusted. Their coverage guarantee assumes that new cells resemble the calibration cells, yet intervals are usually validated on random cell splits. We tested this assumption under batch shift with a pre-registered design, in which every pass/fail criterion was committed before its evaluation. On the 169-cell MATR dataset, split-conformal 90\% intervals were calibrated on random splits (coverage 0.896–0.903) but failed on every held-out collection batch, with in-range coverage of 0.146–0.620. The failure was caused by batch-specific offsets of 0.09–0.15 log10 cycles rather than by intervals that were too narrow, and it persisted for quantile regression, an elastic net and Gaussian-process intervals. Recalibration with five labelled cells from the new batch raised mean coverage to 0.887 in development. A pre-registered confirmation on three further datasets did not succeed: the criteria were met in one of three, mainly because small groups made the uncorrected baseline intervals infinite. We recommend validating battery-life intervals on held-out batches and reporting coverage per group, and we release all protocols, code and results.
+Early-life prediction of lithium-ion cell cycle life is used to screen charging protocols and cell designs, and conformal prediction intervals are increasingly used to state how far such predictions can be trusted. Their coverage guarantee assumes that new cells resemble the calibration cells, yet intervals are usually validated on random cell splits. We tested this assumption under batch shift with a pre-registered design, in which every pass/fail criterion was committed before its evaluation. On the 169-cell MATR dataset, split-conformal 90\% intervals were calibrated on random splits (coverage 0.896–0.903) but failed on every held-out collection batch, with in-range coverage of 0.146–0.620. The failure was caused by batch-specific offsets of 0.09–0.15 $\log_{10}$ cycles rather than by intervals that were too narrow, and it persisted for quantile regression, an elastic net and Gaussian-process intervals. Recalibration with five labelled cells from the new batch raised mean coverage to 0.887 in development; refitting the model with the same cells reached only 0.821, and weighted conformal prediction returned infinite intervals for 88\% of cells because the batches were nearly separable on early-cycle features. A pre-registered confirmation on three further datasets did not succeed: the criteria were met in one of three, mainly because small groups made the uncorrected baseline intervals infinite, and none of 15 further public datasets had enough cells per group for a second test. We recommend validating battery-life intervals on held-out batches and reporting coverage per group, and we release all protocols, code and results.
 \end{abstract}
 
 \begin{keyword}
@@ -81,27 +91,28 @@ Predicting the cycle life of a lithium-ion cell from its first hundred cycles sh
 
 That guarantee rests on exchangeability: the cells used to calibrate the interval must behave like the cells it is applied to. Most studies check intervals on a random split of cells, which satisfies this assumption by construction. In practice, however, a model is applied to cells from a new production lot or a new test campaign. Batteries from different batches can differ in ways the early-cycle features do not capture, through manufacturing variation, storage time or test-chamber conditions. Whether battery-life intervals remain valid on a new batch is therefore an empirical question, and one that random-split validation cannot answer.
 
-This paper answers it for early-life cycle-life prediction, using public data and a pre-registered design in which every pass/fail criterion was fixed before the corresponding evaluation was run. On the 169-cell MATR dataset, split-conformal 90\% intervals are well calibrated on random splits but fail on every held-out collection batch, and the cause is a systematic shift of the predictions rather than intervals that are too narrow. We then test whether a few labelled cells from the new batch can repair the intervals, and report a confirmatory test on three further datasets that did not succeed.
+This paper answers it for early-life cycle-life prediction, using public data and a pre-registered design in which every pass/fail criterion was fixed before the corresponding evaluation was run. On the 169-cell MATR dataset, split-conformal 90\% intervals are well calibrated on random splits but fail on every held-out collection batch, and the cause is a systematic shift of the predictions rather than intervals that are too narrow. We then test whether a few labelled cells from the new batch can repair the intervals, compare this with refitting the model and with weighted conformal prediction, and report a confirmatory test on three further datasets that did not succeed. Finally, we check whether any other public dataset could support such a test.
 
 The contributions are:
 
 \begin{enumerate}
 \item \textbf{A measured failure.} Under batch hold-out, coverage of nominal 90\% intervals falls to 0.146–0.620 on in-range cells across all four MATR batches, robust to extrapolation, to a resistance-data artifact and to the choice of interval method. Gaussian-process intervals keep coverage only when they are wide.
-\item \textbf{A diagnosis.} The failure is miscentring: each batch is predicted with an offset of 0.09–0.15 log10 units, comparable to the interval half-width, while interval width does not change.
-\item \textbf{An honest test of a few-shot fix.} Recalibrating with about five labelled cells from the new batch brought coverage near target on MATR (0.887) and wherever it could be measured on the confirmation sets, but the pre-registered confirmation failed. The main reason is that public battery datasets have groups too small for an uncorrected baseline to be defined. We report both the result and the reasons, including two flaws in our own gate designs.
+\item \textbf{A diagnosis.} The failure is miscentring: each batch is predicted with an offset of 0.09–0.15 $\log_{10}$ units, comparable to the interval half-width, while interval width does not change. Where uncorrected intervals failed on the confirmation sets, the misses were also one-sided.
+\item \textbf{An honest test of few-shot fixes.} Recalibrating with about five labelled cells from the new batch brought coverage near target on MATR (0.887) and wherever it could be measured on the confirmation sets. Refitting the model with the same cells did worse (0.821), and weighted conformal prediction, the standard correction for covariate shift, returned infinite intervals for 88\% of cells because the batches are almost perfectly separable on early-cycle features. The pre-registered confirmation failed, mainly because public groups were too small for an uncorrected baseline to be defined. We report the results and the reasons, including two flaws in our own gate designs.
+\item \textbf{A data-adequacy audit.} None of 15 further public datasets in BatteryLife has three natural groups of at least 20 cells, so coverage under batch shift cannot currently be confirmed on public data. We state what data such a test would need.
 \end{enumerate}
 
 All protocols, amendments, code and results are released so that each verdict can be traced to its pre-registered criterion.
 
 \section{Related work}\label{sec:2}
 
-\textbf{Early-life cycle-life prediction.} \citet{severson2019} showed that features from the first 100 cycles, above all the variance of the change in the discharge capacity–voltage curve, predict the cycle life of LFP cells with about 9\% error, and \citet{attia2020} used such predictions to optimise fast-charging protocols. Later work extended these models to other chemistries and conditions, for example through inter-cell difference features (\citealp{zhang2023batlinet}, BatLiNet) and large harmonised benchmarks such as BatteryML and BatteryLife \citep{tan2025}. Transfer learning has been used to adapt point predictors to new datasets with few target cells; \citet{yu2024} reached accuracy close to full training with 5–10 target cells. These studies evaluate point accuracy; they do not report interval coverage under shift.
+\textbf{Early-life cycle-life prediction.} \citet{severson2019} showed that features from the first 100 cycles, above all the variance of the change in the discharge capacity–voltage curve, predict the cycle life of LFP cells with about 9\% error, and \citet{attia2020} used such predictions to optimise fast-charging protocols. Later work extended these models to other chemistries and conditions, for example through inter-cell difference features (\citealp{zhang2025batlinet}, BatLiNet) and large harmonised benchmarks such as BatteryML \citep{zhang2024batteryml} and BatteryLife \citep{tan2025}. Transfer learning has been used to adapt point predictors to new datasets with few target cells; \citet{yu2024} reached accuracy close to full training with 5–10 target cells. These studies evaluate point accuracy; they do not report interval coverage under shift.
 
 \textbf{Uncertainty for battery and prognostics models.} Gaussian processes, quantile regression, ensembles and conformal methods have all been applied to battery state-of-health and lifetime prediction \mk{[cite reviews]}. In prognostics more widely, \citet{javanmardi2022} compared split conformal, conformalised quantile regression and a non-exchangeable variant for remaining useful life on simulated turbofan data. For early-life battery prediction, \citet{wu2026} evaluated ten uncertainty methods on the 124-cell MIT-Stanford data and found that composite-kernel GPR intervals kept 97.5\% coverage at the 95\% level on a later batch, with wide intervals. \citet{pregowska2026} reported conformal coverage of 90–96\% for early-life prediction with charging protocols held out, pooled over folds, again with wide intervals.
 
 \textbf{Coverage across groups.} The study closest to ours is \citet{liu2026}, which, like this work, used a pre-registered protocol on the MIT-Stanford cells. For state-of-health intervals, it showed that pooled coverage near 0.90 can hide individual cells covered almost never, and that coverage fell to 0.799 when the model was trained on the 2017 batches and tested on the 2018 batch; a hierarchically weighted conformal method partly repaired cell-level coverage. Our work differs in task and scope: we study early-life cycle-life prediction, where each cell receives one prediction, hold out each of four batches, diagnose the failure as miscentring, test few-shot recalibration, and attempt confirmation on three further datasets. The failure we observe is also larger (in-range coverage 0.146–0.620).
 
-\textbf{Conformal prediction under shift.} Exchangeability fails under covariate and label shift, and methods have been proposed to restore validity by reweighting calibration scores \mk{[cite Tibshirani et al. 2019; Barber et al. 2023]}~\citep{tibshirani2019,barber2023} or by calibrating separately within groups (Mondrian conformal) \mk{[cite Vovk]}~\citep{vovk2005}. Weighting requires an estimate of how the new data differ, and group-wise calibration requires enough calibration cells per group. Our results show that neither condition is easily met at the group sizes of public battery datasets, which motivates the few-shot correction studied here.
+\textbf{Conformal prediction under shift.} Exchangeability fails under covariate and label shift, and methods have been proposed to restore validity by reweighting calibration scores \mk{[cite Tibshirani et al. 2019; Barber et al. 2023]}~\citep{tibshirani2019,barber2023} or by calibrating separately within groups (Mondrian conformal) \mk{[cite Vovk]}~\citep{vovk2005}. Weighting requires an estimate of how the new data differ, and group-wise calibration requires enough calibration cells per group. Our results show that neither condition is met here: the batches are almost perfectly separable, so the weights collapse, and groups are too small for group-wise calibration at the group sizes of public battery datasets, which motivates the few-shot correction studied here.
 
 \section{Data}\label{sec:3}
 
@@ -109,7 +120,7 @@ All protocols, amendments, code and results are released so that each verdict ca
 
 All data were taken from the processed release of BatteryLife \citep{tan2025}, which harmonises public battery-ageing datasets into a common per-cycle format under the MIT licence. We used one dataset for method development and three, chosen by a fixed rule before any download, for confirmation (Table~\ref{tab:tab1_datasets}).
 
-\afterpage{\begin{landscape}\inputtable{tables/tab1_datasets}\end{landscape}}
+\inputtable{tables/tab1_datasets}
 
 \textbf{Development set (MATR).} The MATR data comprise 169 commercial LFP/graphite cells (nominal capacity 1.1 Ah) cycled under 77 fast-charging protocols in four collection batches: b1 (41 cells), b2 (43), b3 (40) and b4 (45) \mk{[verify batch dates and sources: b1–b3 from Severson et al. (2019), b4 from Attia et al. (2020)]}. Cycle life ranged from 144 to 2,228 cycles (median 756). The batch is the unit of shift studied here: cells in one batch share a test campaign and, plausibly, a cell lot and chamber conditions, so holding out a whole batch mimics deploying a model on cells from a new production or test campaign.
 
@@ -117,40 +128,44 @@ All data were taken from the processed release of BatteryLife \citep{tan2025}, w
 
 \subsection{Labels and features}\label{sec:3.2}
 
-\textbf{End-of-life label.} Cycle life was defined as the first cycle at which the maximum discharge capacity Qd fell below 80\% of nominal capacity, without smoothing. Cells were excluded if they never crossed the threshold, if their life was 100 cycles or fewer, or if cycle 2, 10 or 100 was missing. The prediction target was y = log10(cycle life).
+\textbf{End-of-life label.} Cycle life was defined as the first cycle at which the maximum discharge capacity $Q_\mathrm{d}$ fell below 80\% of nominal capacity, without smoothing. Cells were excluded if they never crossed the threshold, if their life was 100 cycles or fewer, or if cycle 2, 10 or 100 was missing. The prediction target was y = $\log_{10}$(cycle life).
 
-\emph{Deviation.} The pre-registered rule (Qd < 0.88 Ah for MATR) excluded every cell in b1 and b3, because their recordings end at 0.8800–0.8834 Ah, just above the threshold. Before any model was fitted, the rule was changed to Qd ≤ 0.8 × nominal + 0.005 Ah (0.885 Ah for MATR), and the change was logged. All 169 MATR cells were then retained. The tolerance shifts labels 3–4 cycles earlier than those distributed with BatteryLife (largest difference 53 cycles). For the confirmation sets the same tolerance was scaled to each dataset's nominal capacity (80.45\% of nominal). The label rules excluded 13 of 61 SNL cells, 38 of 130 Tongji cells and 45 of 140 ZN-coin cells.
+\emph{Deviation.} The pre-registered rule ($Q_\mathrm{d}$ < 0.88 Ah for MATR) excluded every cell in b1 and b3, because their recordings end at 0.8800–0.8834 Ah, just above the threshold. Before any model was fitted, the rule was changed to $Q_\mathrm{d}$ ≤ 0.8 × nominal + 0.005 Ah (0.885 Ah for MATR), and the change was logged. All 169 MATR cells were then retained. The tolerance shifts labels 3–4 cycles earlier than those distributed with BatteryLife (largest difference 53 cycles). For the confirmation sets the same tolerance was scaled to each dataset's nominal capacity (80.45\% of nominal). The label rules excluded 13 of 61 SNL cells, 38 of 130 Tongji cells and 45 of 140 ZN-coin cells.
 
-\textbf{Features.} Features were computed per cell from cycles 1–100 only, following \citet{severson2019}. Qd(c) denotes the maximum discharge capacity in cycle c, and Qdlin(c) the 1,000-point discharge capacity–voltage curve provided by BatteryLife.
+\textbf{Features.} Features were computed per cell from cycles 1–100 only, following \citet{severson2019}. $Q_\mathrm{d}$(c) denotes the maximum discharge capacity in cycle c, and Qdlin(c) the 1,000-point discharge capacity–voltage curve provided by BatteryLife.
 
-\begin{center}
+\begin{table}[t]
+\centering
 \small
+\caption{Features computed for each cell from cycles 1–100.}
+\label{tab:features}
+{\def\arraystretch{1.15}\renewcommand{\baselinestretch}{1}\selectfont
 \begin{tabularx}{\textwidth}{@{}p{0.22\textwidth}p{0.3\textwidth}X@{}}
 \toprule
 \textbf{Group} & \textbf{Feature} & \textbf{Definition} \\
 \midrule
-Capacity–voltage curve & log\_var\_dQ & log10 of the variance of Qdlin(100) − Qdlin(10) over the 1,000 points \\
- & log\_abs\_min\_dQ & log10 of the absolute minimum of Qdlin(100) − Qdlin(10) \\
-Capacity fade & Q2, Q10, Q100 & Qd at cycles 2, 10 and 100 \\
- & Qmax\_minus\_Q2 & Maximum of Qd over cycles 2–100, minus Q2 \\
- & slope\_91\_100, intercept\_91\_100 & Least-squares line of Qd against cycle number over cycles 91–100 \\
+Capacity–voltage curve & log\_var\_dQ & $\log_{10}$ of the variance of Qdlin(100) − Qdlin(10) over the 1,000 points \\
+ & log\_abs\_min\_dQ & $\log_{10}$ of the absolute minimum of Qdlin(100) − Qdlin(10) \\
+Capacity fade & Q2, Q10, Q100 & $Q_\mathrm{d}$ at cycles 2, 10 and 100 \\
+ & Qmax\_minus\_Q2 & Maximum of $Q_\mathrm{d}$ over cycles 2–100, minus Q2 \\
+ & slope\_91\_100, intercept\_91\_100 & Least-squares line of $Q_\mathrm{d}$ against cycle number over cycles 91–100 \\
 Charging & chg\_time\_2\_6 & Mean charge time over cycles 2–6 (first to last sample with current > 0.05 A before discharge begins) \\
 Temperature & T\_max, T\_mean, T\_min & Maximum, mean and minimum cell temperature over cycles 2–100 \\
 Resistance (pilot only) & IR2, IR100\_minus\_IR2 & Internal resistance at cycle 2, and its change to cycle 100 \\
 \bottomrule
-\end{tabularx}
-\end{center}
+\end{tabularx}}
+\end{table}
 
 The pilot used all 14 features. From R1 onward the two resistance features were removed for all cells, because every b4 cell records internal resistance as zero, which makes them act as a batch indicator. The confirmation sets lacked usable capacity–voltage curves, and Tongji and ZN-coin lacked temperature, leaving 7–10 features \mk{[list per dataset from docs/inventory\_confirmatory.md]}.
 
 \subsection{Pre-registration procedure}\label{sec:3.3}
 
-The study ran as five rounds: a pilot, three amendments on MATR (R1–R3) and a confirmatory test on new data (Fig.~\ref{fig:1}). Each round followed the same procedure:
+The study ran as six rounds: a pilot, four amendments on MATR (R1–R4) and a confirmatory test on new data (Fig.~\ref{fig:1}). Each round followed the same procedure:
 
-\begin{figure}[t]
+\begin{figure}[tbp]
 \centering
 \includegraphics[width=\textwidth]{figures/fig1_design.pdf}
-\caption{*R2 passed by 0.004 and was judged not trusted. R3 PASS voided by addendum (gate had no upper bound). After R3, MATR was frozen as development data.}
+\caption{Study design: the pre-registered rounds in the order they were run, with each gate and its verdict. Blue bars mark development rounds on MATR (169 LFP cells, 4 batches); green bars mark confirmation on new data, with the protocol or selection rule fixed before any data were opened. *R2 passed by 0.004 and was judged not trusted. The R3 pass was voided by an addendum because the gate had no upper bound. After R3, MATR was frozen as development data; R4 compared baselines on the same draws and changed no earlier verdict. †The R4 claim holds under the pre-registered rule, which computes worst-batch coverage over finite intervals only; if infinite intervals count as covering, (v) reaches 0.913 and the claim does not hold.}
 \label{fig:1}
 \end{figure}
 
@@ -162,6 +177,8 @@ The study ran as five rounds: a pilot, three amendments on MATR (R1–R3) and a 
 \end{enumerate}
 
 Amendments R1–R3 were designed after the results of the preceding round, and each file says so. They are therefore pre-registered only in the narrow sense that each gate was fixed before its own round ran; their designs were informed by earlier MATR results. For this reason MATR is treated as a development set, and after R3 no further method changes were made on it. The confirmatory protocol fixed the methods, the primary method, the gate and the dataset-selection rule before any confirmation data were downloaded.
+
+R4 was run after the confirmatory test. It compared further baseline corrections on MATR, on the same draws as R3, and changed no earlier method, result or verdict. A second confirmatory test was declared afterwards but not run, because no dataset met its selection rule (Section~\ref{sec:6.4}).
 
 Two gates later proved flawed, and both flaws are reported rather than corrected after the fact. The R3 gate set only lower bounds on coverage, so a method that over-covered with very wide intervals could pass; that pass was voided. The confirmatory gate compared interval widths with an uncorrected baseline, which becomes undefined when small calibration sets give infinite intervals (Section~\ref{sec:6}). Code, protocol files, amendments and all results are released with the paper \mk{[add GitHub and Zenodo DOI]}.
 
@@ -195,11 +212,11 @@ All methods target 90\% coverage (α = 0.10). For a set of scores S with n eleme
 q(S) = \begin{cases} S_{(r)}, & r = \lceil (n+1)(1-\alpha) \rceil \le n \\ +\infty, & r > n \end{cases}
 \end{equation}
 
-Let ŷ be the LightGBM prediction from the proper training set, and S\_src = \{|y\_i − ŷ\_i|\} the absolute residuals on the calibration set, with q\_src = q(S\_src). For the k labelled new-batch cells K, let r\_j = y\_j − ŷ\_j and δ = mean of r\_j over K.
+Let ŷ be the LightGBM prediction from the proper training set, and $S_\mathrm{src} = \{|y_i - \hat{y}_i|\}$ the absolute residuals on the calibration set, with $q_\mathrm{src} = q(S_\mathrm{src})$. For the k labelled new-batch cells K, let $r_j = y_j - \hat{y}_j$ and δ = mean of $r_j$ over K.
 
-\textbf{(a) Split conformal, no correction.} The interval is ŷ ± q\_src. Conformalised quantile regression (LightGBM quantile models at 0.05 and 0.95) and Mondrian conformal by batch were also run in the pilot as comparisons.
+\textbf{(a) Split conformal, no correction.} The interval is ŷ ± $q_\mathrm{src}$. Conformalised quantile regression (LightGBM quantile models at 0.05 and 0.95) and Mondrian conformal by batch were also run in the pilot as comparisons.
 
-\textbf{(i) Bias correction.} The interval is shifted by the new-batch mean residual, keeping the source quantile: ŷ + δ ± q\_src.
+\textbf{(i) Bias correction.} The interval is shifted by the new-batch mean residual, keeping the source quantile: ŷ + δ ± $q_\mathrm{src}$.
 
 \textbf{(ii) In-sample recalibration.} The quantile is recomputed over the source scores together with the new-batch scores after bias correction:
 
@@ -215,7 +232,7 @@ Because the new-batch scores are computed with a bias estimated from the same ce
 \delta_{-j} = \frac{1}{k-1}\sum_{i \in K,\, i \ne j} r_i, \qquad q_{iii} = q\big(S_{src} \cup \{\, |r_j - \delta_{-j}| : j \in K \,\}\big), \qquad \hat{y} + \delta \pm q_{iii}
 \end{equation}
 
-\textbf{(iv) Batch-effect conformal.} Residuals are split into a batch effect and within-batch noise. For each source batch c, a LightGBM model trained on the other source batches gives residuals on c, which are centred within c to give e\_c; pooling over the C = 3 source batches gives N within-batch residuals e. Then q\_w = q(|e|) and σ\_w = (Σe² / (N − C))\textasciicircum{}\{1/2\}. A separate model ŷ₄, trained on all source cells, is bias-corrected with b, the mean residual of ŷ₄ over K:
+\textbf{(iv) Batch-effect conformal.} Residuals are split into a batch effect and within-batch noise. For each source batch c, a LightGBM model trained on the other source batches gives residuals on c, which are centred within c to give $e_c$; pooling over the C = 3 source batches gives N within-batch residuals e. Then $q_w = q(|e|)$ and $\sigma_w = (\Sigma e^2 / (N - C))^{1/2}$. A separate model ŷ₄, trained on all source cells, is bias-corrected with b, the mean residual of ŷ₄ over K:
 
 \begin{equation}
 h = q_w + 1.645\,\frac{\sigma_w}{\sqrt{k}}, \qquad \hat{y}_4 + b \pm h
@@ -223,9 +240,23 @@ h = q_w + 1.645\,\frac{\sigma_w}{\sqrt{k}}, \qquad \hat{y}_4 + b \pm h
 
 The second term allows for error in the estimated batch bias. Adding it linearly to a quantile that already covers the noise makes the interval conservative by construction (Section~\ref{sec:6}).
 
+Three further corrections were added in R4 as baselines.
+
+\textbf{(v) Weighted split conformal.} Following \citet{tibshirani2019}, a logistic-regression classifier (standardised features) is trained to separate the training-pool cells from all cells of the held-out batch, using features only. With p(x) its predicted probability that a cell belongs to the new batch, each calibration cell receives weight w(x) = p(x) / (1 − p(x)), and the interval is ŷ ± $q_v$, where $q_v$ is the 90\% quantile of the weighted calibration scores with the weight of the test cell placed on +∞:
+
+\begin{equation}
+q_v = Q_{1-\alpha}\Big( \sum_{i=1}^{n} p_i \,\delta_{s_i} + p_{n+1}\,\delta_{+\infty} \Big), \qquad p_i = \frac{w(x_i)}{\sum_{j=1}^{n} w(x_j) + w(x_{\mathrm{test}})}
+\end{equation}
+
+The method uses no labels from the new batch, so it does not depend on k.
+
+\textbf{(vi) Refit.} LightGBM is retrained on the proper training cells together with the k labelled new-batch cells, each at sample weight 1, and the interval is formed by split conformal with the source calibration scores.
+
+\textbf{(vi-w) Weighted refit.} As (vi), with the k new-batch cells at sample weight 5.
+
 \subsection{Metrics}\label{sec:4.4}
 
-For each held-out group, coverage is the share of evaluation cells whose true y lies inside the interval [lo, hi]. Width is hi − lo in log10 cycle-life units; a width of 0.22 corresponds to a factor of about 1.66 between the interval's ends. The Winkler score combines width with a penalty for misses:
+For each held-out group, coverage is the share of evaluation cells whose true y lies inside the interval [lo, hi]. Width is hi − lo in $\log_{10}$ cycle-life units; a width of 0.22 corresponds to a factor of about 1.66 between the interval's ends. The Winkler score combines width with a penalty for misses:
 
 \begin{equation}
 W = (hi - lo) + \frac{2}{\alpha}\max(lo - y, 0) + \frac{2}{\alpha}\max(y - hi, 0)
@@ -239,25 +270,25 @@ Signed error is the interval centre minus the truth, averaged over cells; it sep
 
 When test cells were drawn at random from the same batches as the training cells (S1), split-conformal intervals with the LightGBM model achieved their nominal coverage. Mean pooled coverage over 50 runs was 0.903 (SD 0.066) with all 14 features, and 0.896 (SD 0.068) with the 12 features used from R1 onward, both inside the pre-registered band of 0.87–0.93 (Table~\ref{tab:tab2_gates}). Coverage was close to target in every batch: 0.94, 0.91, 0.90 and 0.85 for test cells from b1–b4 (Fig.~\ref{fig:2}, left). The Gaussian-process intervals were also calibrated in this setting (0.898). By the standard of random-split validation, the intervals would be judged reliable.
 
-\begin{figure}[t]
+\inputtable{tables/tab2_gates}
+
+\begin{figure}[tbp]
 \centering
 \includegraphics[width=\textwidth]{figures/fig2_coverage_by_split.pdf}
-\caption{Split conformal (a), LightGBM. All three panels, S3 included, use R1 features (IR removed); the pilot gate used pilot features (S3 cluster 4: 0.613). Under each bar: n cells (S1: test cells per run). Dashed 0.90 target; orange below 0.80. † Cluster 4 is under-covered also in S1 (0.603 pilot; 0.581 R1), so its S3 shortfall is not only a hold-out effect. S1/S3 from results/r1/r1\_report.md (cell-weighted over runs); S2 in-range from results/r1/r1\_inrange.csv; S1 cluster 4 from results/gate\_and\_tables.md and results/r1/gate\_and\_tables.md.}
+\caption{Coverage of split-conformal 90\% intervals (a) with LightGBM on MATR under a random split (S1), with a batch held out (S2, in-range cells) and with a protocol cluster held out (S3). All three panels use R1 features (internal resistance removed); the pilot gate used pilot features (S3 cluster 4: 0.613). Under each bar: number of cells (S1: test cells per run). S1 and S3 coverage is cell-weighted over runs. Dashed line, 0.90 target; orange bars, below 0.80. †Cluster 4 is under-covered also in S1 (0.603 pilot; 0.581 R1), so its S3 shortfall is not only a hold-out effect.}
 \label{fig:2}
 \end{figure}
-
-\afterpage{\begin{landscape}\inputtable{tables/tab2_gates}\end{landscape}}
 
 \subsection{Failure under batch shift, caused by miscentring}\label{sec:5.2}
 
 When a whole batch was held out (S2), coverage collapsed in every batch. In the pilot, coverage of the held-out batch was 0.590 for b1, 0.056 for b2, 0.610 for b3 and 0.520 for b4 (pooled 0.440). Restricted to in-range cells and with the resistance features removed (R1), coverage was 0.600 (b1, n = 39), 0.146 (b2, n = 37), 0.620 (b3, n = 40) and 0.600 (b4, n = 45) (Fig.~\ref{fig:2}, centre). All four batches met the pre-registered failure criterion of coverage below 0.80 with at least 15 in-range cells.
 
-The intervals did not fail by being too narrow. Their mean width was about 0.22 log10 units in every split, the same under S2 as under S1. Instead, each held-out batch was predicted with a systematic offset. Mean signed errors on in-range cells were −0.106 (b1), +0.148 (b2), −0.100 (b3) and +0.091 (b4). In cycle-life terms, b2 lives were over-predicted by about 40\% and b1 and b3 lives under-predicted by about 20\%. Nearly all misses in a batch fell on the same side of the interval (Fig.~\ref{fig:3}). The half-width of the intervals, 0.10–0.12, is of the same size as these offsets, so a shift of this magnitude moves most cells outside the interval.
+The intervals did not fail by being too narrow. Their mean width was about 0.22 $\log_{10}$ units in every split, the same under S2 as under S1. Instead, each held-out batch was predicted with a systematic offset. Mean signed errors on in-range cells were −0.106 (b1), +0.148 (b2), −0.100 (b3) and +0.091 (b4). In cycle-life terms, b2 lives were over-predicted by about 40\% and b1 and b3 lives under-predicted by about 20\%. Nearly all misses in a batch fell on the same side of the interval (Fig.~\ref{fig:3}). The half-width of the intervals, 0.10–0.12, is of the same size as these offsets, so a shift of this magnitude moves most cells outside the interval.
 
-\begin{figure}[t]
+\begin{figure}[tbp]
 \centering
 \includegraphics[width=\textwidth]{figures/fig3_miscentring.pdf}
-\caption{Split conformal (a), LightGBM, R1 features; intervals from seed 0 (results/r1/per\_cell\_runs.csv). Blue covered, orange missed; hollow = outside training range. Coverage and signed error (centre minus truth) over 5 seeds from results/r1/r1\_inrange.csv.}
+\caption{Predicted against true $\log_{10}$ cycle life for each held-out MATR batch, with split-conformal 90\% intervals (a). LightGBM, R1 features; intervals from model seed 0. Blue, covered; orange, missed; hollow markers, cells outside the training range. The in-range coverage and signed error (interval centre minus truth) printed in each panel are over 5 seeds.}
 \label{fig:3}
 \end{figure}
 
@@ -273,7 +304,9 @@ Three explanations other than batch shift were checked, each in a round whose ga
 
 \textbf{The interval method.} The failure was not specific to split conformal or to LightGBM. Conformalised quantile regression reached a worst-batch coverage of 0.149 in S2, and the elastic net also failed on held-out batches. Mondrian conformal by batch, a standard remedy for group differences, could not be applied to a batch that is entirely held out. Where it could be applied, 71–75\% of its intervals were infinite, because each batch contributed only about eight calibration cells.
 
-Gaussian-process intervals degraded less than split conformal but were not valid either (Table~\ref{tab:tab4_gpr_vs_split}). On in-range cells, GPR covered 0.744 (b1), 0.378 (b2), 0.750 (b3) and 0.733 (b4), against 0.600, 0.146, 0.620 and 0.600 for split conformal; on all held-out cells its pooled coverage was 0.633. Its signed errors had the same signs as those of LightGBM (−0.060, +0.130, −0.062, +0.072), so the model class changed the size of the offset but not its direction. \citet{wu2026} reported that composite-kernel GPR intervals kept 97.5\% coverage at the 95\% level when trained on cells from the first two batches and tested on the 2018 batch, which corresponds to our held-out b3. Their intervals were, however, wide (mean width about 890 cycles), whereas ours were narrow (0.18 log10 units for b3) and covered 0.750 at the 90\% level. The two results are consistent with a trade-off between coverage and width: under batch shift, GPR intervals keep their coverage only when they are wide.
+Gaussian-process intervals degraded less than split conformal but were not valid either (Table~\ref{tab:tab4_gpr_vs_split}). On in-range cells, GPR covered 0.744 (b1), 0.378 (b2), 0.750 (b3) and 0.733 (b4), against 0.600, 0.146, 0.620 and 0.600 for split conformal; on all held-out cells its pooled coverage was 0.633. Its signed errors had the same signs as those of LightGBM (−0.060, +0.130, −0.062, +0.072), so the model class changed the size of the offset but not its direction. \citet{wu2026} reported that composite-kernel GPR intervals kept 97.5\% coverage at the 95\% level when trained on cells from the first two batches and tested on the 2018 batch, which corresponds to our held-out b3. Their intervals were, however, wide (mean width about 890 cycles), whereas ours were narrow (0.18 $\log_{10}$ units for b3) and covered 0.750 at the 90\% level. The two results are consistent with a trade-off between coverage and width: under batch shift, GPR intervals keep their coverage only when they are wide.
+
+\inputtable{tables/tab4_gpr_vs_split}
 
 \section{Results: correcting with a few cells from the new batch}\label{sec:6}
 
@@ -281,14 +314,14 @@ Gaussian-process intervals degraded less than split conformal but were not valid
 
 Because the failure is a shift of the interval centre, the natural correction is to estimate the shift from a few labelled cells of the new batch. Without correction, mean in-range coverage across the four held-out batches was 0.492 (worst batch 0.146). All corrections improved on this, and coverage rose with the number of labelled cells k (Fig.~\ref{fig:4}). Table~\ref{tab:tab3_methods_k5} compares the methods at k = 5.
 
-\begin{figure}[t]
+\begin{figure}[tbp]
 \centering
 \includegraphics[width=\textwidth]{figures/fig4_coverage_vs_k.pdf}
-\caption{MATR, batch held out, k labelled cells from the held-out batch; 100 runs per point (results/r3/r3\_summary.csv); (iii) needs k >= 2. Shaded band 0.85-0.95; dashed 0.90. Uncorrected (a) mean coverage 0.49, off scale.}
+\caption{In-range coverage of the corrected intervals on MATR against the number k of labelled cells from the held-out batch. 100 runs per point; (iii) needs k ≥ 2. Shaded band, 0.85–0.95; dashed line, 0.90. The uncorrected intervals (a) have mean coverage 0.49 at every k, below the plotted range.}
 \label{fig:4}
 \end{figure}
 
-\afterpage{\begin{landscape}\inputtable{tables/tab3_methods_k5}\end{landscape}\inputtable{tables/tab4_gpr_vs_split}}
+\inputtable{tables/tab3_methods_k5}
 
 \begin{itemize}
 \item \textbf{Bias correction (i)} alone raised mean coverage to 0.853 at unchanged width (0.221), but b3 stayed at 0.750.
@@ -297,23 +330,33 @@ Because the failure is a shift of the interval centre, the natural correction is
 \item \textbf{Batch-effect conformal (iv)} met its pre-registered gate at every k, but by over-covering: mean coverage was 0.977–0.996, with intervals 1.5–2.3 times wider than bias correction (0.502 at k = 1, 0.356 at k = 5). The gate set only lower bounds on coverage, so this pass was voided by addendum. Adding a bias-uncertainty term linearly to a quantile that already covers the within-batch noise makes the interval conservative by construction (Fig.~\ref{fig:5}).
 \end{itemize}
 
-\begin{figure}[t]
+\begin{figure}[tbp]
 \centering
 \includegraphics[width=0.6\textwidth]{figures/fig5_coverage_vs_width.pdf}
-\caption{Source: results/r3/r3\_summary.csv. Shaded 0.85-0.95.}
+\caption{Mean in-range coverage against mean interval width for each method on MATR with k = 5 labelled cells. Means over the four held-out batches. Shaded band, 0.85–0.95; dashed line, 0.90.}
 \label{fig:5}
 \end{figure}
 
 No method fixed the differences in spread between batches. Under every corrected method b2 was over-covered (0.97–1.00) while b3 remained the hardest batch, so a single source quantile is too wide for one batch and too narrow for another. Individual deployments also varied: at k = 5, the 10th percentile of coverage across draws for in-sample recalibration was 0.60 for b3 and 0.70 for b4. A user with one new batch and five labelled cells should therefore expect coverage near, but not reliably at, the target.
 
-\subsection{Confirmatory test}\label{sec:6.2}
+\subsection{Refitting and weighted conformal}\label{sec:6.2}
+
+Two further corrections were compared with honest recalibration in a separate pre-registered round (R4), on the same draws as R3 (Table~\ref{tab:tab3_methods_k5}).
+
+\textbf{Refitting.} Retraining LightGBM with the k labelled new-batch cells added to its training set did not repair coverage. At k = 5, mean coverage was 0.821 (worst batch 0.734) with the new cells at weight 1, and 0.828 (worst batch 0.720) at weight 5, with widths of 0.217–0.218. Both are below bias correction alone (0.853) and honest recalibration (0.887, worst batch 0.806). Five cells barely change a model trained on about 95 source cells, so most of the offset survives the refit.
+
+\textbf{Weighted split conformal.} This standard correction for covariate shift reweights calibration scores by an estimated likelihood ratio, using the features of the new batch but no labels. It returned infinite intervals for 88\% of cells (83\%, 100\%, 76\% and 94\% for held-out b1–b4). The reason is that the batches are nearly separable on early-cycle features alone: a logistic-regression classifier separated each held-out batch from the source batches with cross-validated AUC of 0.92 (b1), 1.00 (b2), 0.94 (b3) and 0.97 (b4). The weights then concentrate on a few calibration cells (effective sample size 5.6–7.4 of 31–32 on average), and the weight of the test point pushes the quantile to infinity. Its raw coverage (mean 0.959, worst batch 0.913) therefore comes from uninformative intervals. The separability check was added after the run.
+
+\textbf{Pre-registered comparison.} R4 asked whether honest recalibration had the highest worst-batch coverage of the few-shot methods and the lowest mean Winkler score among methods with mean coverage in [0.85, 0.95]. Under the rule committed with the amendment, which computes worst-batch coverage over finite intervals only, the claim holds. If the infinite intervals of weighted conformal are counted as covering, it does not, because that method reaches 0.913. The finite-interval rule was fixed before the run, but it was written after the R3 results were known, so we report both readings and do not treat the comparison as a clean confirmation.
+
+\subsection{Confirmatory test}\label{sec:6.3}
 
 The confirmatory test asked whether honest recalibration (iii) at k = 5 would hold on datasets never used in development. Its pre-registered gate required, per dataset, mean in-range coverage of 0.85–0.95, every group at least 0.80, and mean width no more than 1.3 times that of the uncorrected intervals (a); the overall test required this in at least two of the three datasets, with (a) failing in those same datasets. \textbf{The test failed: the gate was met in one dataset (Tongji) of the three required two.} Fig.~\ref{fig:6} and Table~\ref{tab:tab3_methods_k5} give the results.
 
-\begin{figure}[t]
+\begin{figure}[tbp]
 \centering
 \includegraphics[width=\textwidth]{figures/fig6_confirmatory.pdf}
-\caption{Group held out; n = evaluation cells per run. Dashed 0.90, dotted 0.80. Hatched, lighter bars: groups with n < 10 evaluation cells, where one cell moves coverage by > 0.10. SNL 15C not evaluable (4 in-range cells). Source: results/conf/<dataset>/summary.csv.}
+\caption{In-range coverage of uncorrected (a) and honest-recalibrated (iii) intervals at k = 5 for each held-out group of the three confirmation datasets. n, evaluation cells per run. Dashed line, 0.90; dotted line, 0.80. Hatched, lighter bars: groups with fewer than 10 evaluation cells, where one cell moves coverage by more than 0.10. SNL 15 °C was not evaluable (4 in-range cells).}
 \label{fig:6}
 \end{figure}
 
@@ -321,9 +364,15 @@ The confirmatory test asked whether honest recalibration (iii) at k = 5 would ho
 
 \textbf{SNL and ZN-coin} failed the gate, but not on the coverage of (iii). In both, (iii) met the two coverage criteria: SNL 0.884 (25 °C 0.876, 35 °C 0.892) and ZN-coin 0.920 (minimum 0.836). They failed because the comparison with (a) could not be made. With 22–32 training cells per fold, the calibration sets held 6–8 cells, fewer than the 9 needed for a finite 90\% conformal quantile, so the uncorrected intervals were infinite in every SNL run and for ZN-coin package1. An infinite interval cannot fail to cover and has no width to compare, so neither the width criterion nor the requirement that (a) fail could be met. Where (a) was finite in ZN-coin, it fell below 0.80 in one group (package2 0.796, n = 7) and not in the other (package3 0.986).
 
-Three further observations qualify these results. The (iii) intervals were wide on SNL (0.68–1.01 log10 units, a factor of 5–10 in cycle life), which limits their practical use even where coverage was on target. Several groups were very small (Tongji3 4 cells, ZN-coin package2 7 and package3 5; SNL 15 °C was not evaluable with 4 in-range cells), so one cell moves their coverage by 0.14–0.25. And batch-effect conformal (iv) over-covered again (0.98–1.00) at widths of 0.63–2.04.
+Three further observations qualify these results. The (iii) intervals were wide on SNL (0.68–1.01 $\log_{10}$ units, a factor of 5–10 in cycle life), which limits their practical use even where coverage was on target. Several groups were very small (Tongji3 4 cells, ZN-coin package2 7 and package3 5; SNL 15 °C was not evaluable with 4 in-range cells), so one cell moves their coverage by 0.14–0.25. And batch-effect conformal (iv) over-covered again (0.98–1.00) at widths of 0.63–2.04.
+
+\textbf{Miss direction in the confirmation sets.} Where the uncorrected intervals were finite and failed, the misses were one-sided, as on MATR. Tongji1 was over-predicted by 0.076 $\log_{10}$ units, with 97\% of its misses below the interval; Tongji3 was under-predicted by 0.204, with all misses above it (n = 9). Tongji2 was nearly centred (−0.019) and nearly covered (miss rate 0.086). ZN-coin package2 missed on both sides. SNL 35 °C showed an offset of −0.113, but there and in ZN-coin package1 the uncorrected intervals were infinite, so miss direction could not be assessed. Miscentring therefore explains the failures that could be observed, but the confirmation sets cannot show that it is the general cause.
 
 In summary, honest recalibration reached target coverage wherever coverage could be measured, but the pre-registered confirmation failed, chiefly because public groups are too small for the uncorrected baseline to be defined. We therefore do not claim that the correction is confirmed.
+
+\subsection{A second confirmation could not be run}\label{sec:6.4}
+
+A second confirmatory test was declared with a gate that could be evaluated: groups of at least 15 in-range evaluation cells, and a baseline whose quantile rank is capped so that it is always finite. Its selection rule, fixed before any data were opened, required a BatteryLife dataset not used so far with at least three natural groups of 20 or more cells under one grouping variable, within a 4 GB download. None of the 15 further datasets in the current BatteryLife release (v12) qualified \mk{[verify: add the inventory as Supplementary Table S1]}. The maximum was two such groups: MICH (formation protocol, 20 and 20 cells) and Farasis (two batches of 73 and 31 cells, 121 GB). SDU could not be assessed because its per-cell protocol assignment is not published. Relaxing the rule after seeing this inventory would have weakened the test, so the second confirmation was recorded as not run. At the group sizes of current public battery data, coverage under batch shift cannot be confirmed by a test of useful power.
 
 \section{Discussion}\label{sec:7}
 
@@ -334,8 +383,8 @@ The results lead to four practical recommendations for anyone reporting or using
 \begin{enumerate}
 \item \textbf{Validate on held-out batches, not only random splits.} Random-split coverage of 0.90 coexisted with batch-held-out coverage as low as 0.146. If cells will be used from a new lot or test campaign, the validation should hold out a whole batch.
 \item \textbf{Report coverage per group, not only pooled.} Pooled figures average over groups that are badly over- and under-covered; in our data b2 was over-covered and b3 under-covered under the same corrected method.
-\item \textbf{Expect to spend labelled cells on each new batch.} Because the failure is an offset, a handful of labelled cells from the new batch can estimate and remove it. On MATR about five cells brought mean coverage to 0.887, but coverage varied between draws, and the confirmation did not establish this as a general rule.
-\item \textbf{Do not rely on group-wise calibration at public-dataset sizes.} With about eight calibration cells per group, Mondrian conformal produced infinite intervals in most cases. A 90\% conformal interval needs at least nine calibration scores to be finite.
+\item \textbf{Expect to spend labelled cells on each new batch, and use them to recalibrate.} Because the failure is an offset, a handful of labelled cells from the new batch can estimate and remove it. On MATR about five cells brought mean coverage to 0.887 when used to recalibrate the interval, but only 0.821 when used to refit the model. Coverage varied between draws, and the confirmation did not establish this as a general rule.
+\item \textbf{Do not rely on group-wise calibration or likelihood-ratio weighting at public-dataset sizes.} With about eight calibration cells per group, Mondrian conformal produced infinite intervals in most cases; a 90\% conformal interval needs at least nine calibration scores to be finite. When batches are nearly separable, weighted conformal puts almost all weight on the test point and also returns infinite intervals.
 \end{enumerate}
 
 \subsection{Why batches differ}\label{sec:7.2}
@@ -346,11 +395,17 @@ Our data show that batches are offset, not why. Plausible causes include differe
 
 Two of our five gates were flawed, and both flaws are instructive. The R3 gate set only lower bounds on coverage, so a method that produced very wide intervals passed; a gate on coverage needs an upper bound or a width criterion. The confirmatory gate compared widths with an uncorrected baseline, which becomes infinite when calibration sets have fewer than nine cells; a gate should be checked for degenerate cases at the planned group sizes before it is fixed. \citet{pregowska2026} avoid infinite intervals by capping the quantile rank, at the cost of the finite-sample guarantee; stating such a rule in advance would have made our confirmatory test evaluable. We report these flaws rather than redesigning the gates after seeing the results, because a gate changed after the fact no longer tests anything.
 
+\subsection{What data a confirmation needs}\label{sec:7.4}
+
+A confirmatory test of coverage per group at the 90\% level needs, for each held-out group, enough calibration cells for a finite quantile (at least nine) and enough evaluation cells that one cell does not move coverage by many points. With leave-one-group-out, five labelled cells and a 25\% calibration split, this means at least three groups of about 20 or more cells that share one grouping variable, such as production lot or test campaign. None of the public datasets we examined meets this. Publishing lot and campaign identifiers with ageing data, and testing more cells per lot, would make such a test possible.
+
 \section{Limitations}\label{sec:8}
 
 \begin{itemize}
 \item \textbf{One development dataset with four batches.} The main finding rests on four batches of one LFP cell type. Batch hold-out gives four test cases, and their behaviour differed (b2 over-covered after correction, b3 under-covered).
-\item \textbf{Rounds informed by earlier rounds.} Amendments R1–R3 were designed after the preceding results, so MATR served as a development set; only the confirmatory protocol was fixed before its data were seen.
+\item \textbf{Rounds informed by earlier rounds.} Amendments R1–R4 were designed after the preceding results, so MATR served as a development set; only the confirmatory protocol was fixed before its data were seen.
+\item \textbf{No independent confirmation of the fix.} The first confirmation failed and a second could not be run, so the few-shot result remains a development finding.
+\item \textbf{A comparison rule written by the analyst.} The finite-interval rule of the R4 comparison was committed before the run but written after the R3 results were known; both readings are reported.
 \item \textbf{Small confirmation groups.} Several groups had 4–7 evaluation cells, so one cell moves coverage by 0.14–0.25, and small calibration sets made uncorrected intervals infinite.
 \item \textbf{Mixed shifts in the confirmation sets.} SNL temperature groups mix three chemistries, and Tongji groups are themselves chemistries, so the confirmatory test held out combined temperature and chemistry shifts rather than batch shift alone.
 \item \textbf{Fewer features outside MATR.} None of the confirmation sets had usable capacity–voltage curves, and two had no temperature data, leaving 7–10 features.
@@ -360,7 +415,7 @@ Two of our five gates were flawed, and both flaws are instructive. The R3 gate s
 
 \section{Conclusion}\label{sec:9}
 
-Conformal intervals for early-life battery cycle-life prediction were well calibrated on random cell splits but failed on every held-out batch of the MATR dataset, with coverage of nominal 90\% intervals between 0.146 and 0.620. The failure is caused by batch-specific offsets in the predictions, not by intervals that are too narrow, and it persisted across interval methods and model classes. Recalibration with about five labelled cells from the new batch brought coverage close to target in development, but a pre-registered confirmation on three further datasets failed, chiefly because their groups were too small for the uncorrected baseline to be defined. Battery-life intervals should therefore be validated on held-out batches and reported per group, and claims of coverage under shift should be tested on datasets with enough cells per group to make the test meaningful.
+Conformal intervals for early-life battery cycle-life prediction were well calibrated on random cell splits but failed on every held-out batch of the MATR dataset, with coverage of nominal 90\% intervals between 0.146 and 0.620. The failure is caused by batch-specific offsets in the predictions, not by intervals that are too narrow, and it persisted across interval methods and model classes. Recalibration with about five labelled cells from the new batch brought coverage close to target in development, but a pre-registered confirmation on three further datasets failed, chiefly because their groups were too small for the uncorrected baseline to be defined. Refitting the model with the new cells did not close the gap, weighted conformal prediction degenerated because the batches are nearly separable, and none of 15 further public datasets had enough cells per group for a second confirmation. Battery-life intervals should therefore be validated on held-out batches and reported per group, and claims of coverage under shift should be tested on datasets with enough cells per group to make the test meaningful.
 
 \section*{Data and code availability}
 Code repository: \mk{[GitHub repository URL]}. Archived release: \mk{[Zenodo DOI]}.
@@ -371,7 +426,23 @@ Code repository: \mk{[GitHub repository URL]}. Archived release: \mk{[Zenodo DOI
 \section*{Declaration of competing interest}
 \mk{[Declaration of competing interest to be added by the author(s)]}
 
+\section*{Declaration of generative AI and AI-assisted technologies in the writing process}
+\mk{[Declaration of generative AI use to be added by the author(s)]}
+
+\section*{Funding}
+\mk{[Funding statement to be added by the author(s)]}
+
+\section*{Acknowledgements}
+\mk{[Acknowledgements to be added by the author(s)]}
+
 \bibliographystyle{elsarticle-harv}
 \bibliography{refs}
+
+\clearpage
+\section*{Supplementary material}
+\setcounter{table}{0}
+\renewcommand{\thetable}{S\arabic{table}}
+\renewcommand{\theHtable}{S\arabic{table}}
+\inputtable{tables/tabS1_c2_inventory}
 
 \end{document}

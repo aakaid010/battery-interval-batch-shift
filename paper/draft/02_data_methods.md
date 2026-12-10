@@ -37,7 +37,7 @@ The pilot used all 14 features. From R1 onward the two resistance features were 
 
 ### 3.3 Pre-registration procedure
 
-The study ran as five rounds: a pilot, three amendments on MATR (R1–R3) and a confirmatory test on new data (Fig. 1). Each round followed the same procedure:
+The study ran as six rounds: a pilot, four amendments on MATR (R1–R4) and a confirmatory test on new data (Fig. 1). Each round followed the same procedure:
 
 1. A protocol or amendment file stated the question, the methods, the evaluation and a pass/fail gate with numeric thresholds.
 2. The file was committed to a git repository before any evaluation of that round was run, so its timestamp precedes the results.
@@ -45,6 +45,8 @@ The study ran as five rounds: a pilot, three amendments on MATR (R1–R3) and a 
 4. The verdict was recorded as computed, followed by any later qualification (for example, "not trusted" or "void") in an addendum, never by editing the original gate.
 
 Amendments R1–R3 were designed after the results of the preceding round, and each file says so. They are therefore pre-registered only in the narrow sense that each gate was fixed before its own round ran; their designs were informed by earlier MATR results. For this reason MATR is treated as a development set, and after R3 no further method changes were made on it. The confirmatory protocol fixed the methods, the primary method, the gate and the dataset-selection rule before any confirmation data were downloaded.
+
+R4 was run after the confirmatory test. It compared further baseline corrections on MATR, on the same draws as R3, and changed no earlier method, result or verdict. A second confirmatory test was declared afterwards but not run, because no dataset met its selection rule (Section 6.4).
 
 Two gates later proved flawed, and both flaws are reported rather than corrected after the fact. The R3 gate set only lower bounds on coverage, so a method that over-covered with very wide intervals could pass; that pass was voided. The confirmatory gate compared interval widths with an uncorrected baseline, which becomes undefined when small calibration sets give infinite intervals (Section 6). Code, protocol files, amendments and all results are released with the paper \[add GitHub and Zenodo DOI\].
 
@@ -103,6 +105,20 @@ h = q_w + 1.645\,\frac{\sigma_w}{\sqrt{k}}, \qquad \hat{y}_4 + b \pm h
 ```
 
 The second term allows for error in the estimated batch bias. Adding it linearly to a quantile that already covers the noise makes the interval conservative by construction (Section 6).
+
+Three further corrections were added in R4 as baselines.
+
+**(v) Weighted split conformal.** Following Tibshirani et al. (2019), a logistic-regression classifier (standardised features) is trained to separate the training-pool cells from all cells of the held-out batch, using features only. With p(x) its predicted probability that a cell belongs to the new batch, each calibration cell receives weight w(x) = p(x) / (1 − p(x)), and the interval is ŷ ± q\_v, where q\_v is the 90% quantile of the weighted calibration scores with the weight of the test cell placed on +∞:
+
+```latex
+q_v = Q_{1-\alpha}\Big( \sum_{i=1}^{n} p_i \,\delta_{s_i} + p_{n+1}\,\delta_{+\infty} \Big), \qquad p_i = \frac{w(x_i)}{\sum_{j=1}^{n} w(x_j) + w(x_{\mathrm{test}})}
+```
+
+The method uses no labels from the new batch, so it does not depend on k.
+
+**(vi) Refit.** LightGBM is retrained on the proper training cells together with the k labelled new-batch cells, each at sample weight 1, and the interval is formed by split conformal with the source calibration scores.
+
+**(vi-w) Weighted refit.** As (vi), with the k new-batch cells at sample weight 5.
 
 ### 4.4 Metrics
 

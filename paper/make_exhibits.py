@@ -1,8 +1,12 @@
 """Build the paper's figures and tables from committed result files only.
 
 No models are fitted and nothing is re-run. Every plotted or tabulated number is read
-from results/ (CSV files or the recorded Markdown reports). Where a value also appears in
-a report, an assertion checks that the two agree.
+from results/ (CSV files or the recorded Markdown reports) or, for Supplementary Table S1,
+from the final C2 inventory in docs/protocol_confirmatory_c2.md. Where a value also appears
+in a report or in the manuscript text, an assertion checks that the two agree.
+
+Figure notes are not drawn inside the images; they are written, with the descriptive first
+sentence, to paper/figures/captions.json, which the LaTeX build uses as figure captions.
 
 Usage (from repo root):  python paper/make_exhibits.py
 """
@@ -34,7 +38,11 @@ METHOD_STYLE = {  # key: (label, colour, marker)
     "ii_recal": ("(ii) in-sample recal.", GREY, "v"),
     "iii_honest": ("(iii) honest recal.", GREEN, "^"),
     "iv_batch": ("(iv) batch-effect conformal", GOLD, "D"),
+    "v_weighted": ("(v) weighted split conformal", None, None),
+    "vi_refit": ("(vi) refit", None, None),
+    "vi_refit_w5": ("(vi-w) refit, weight 5", None, None),
 }
+CAPTIONS = {}  # figure number -> caption (descriptive sentence, then notes)
 BATCHES = ["b1", "b2", "b3", "b4"]
 CONF = ["SNL", "Tongji", "ZN-coin"]
 
@@ -85,6 +93,7 @@ inr = pd.read_csv(RES / "r1" / "r1_inrange.csv")
 inr_a = inr[(inr.model == "lgbm") & (inr.method == "a_split")]
 r2s = pd.read_csv(RES / "r2" / "r2_summary.csv")
 r3s = pd.read_csv(RES / "r3" / "r3_summary.csv")
+r4s = pd.read_csv(RES / "r4" / "r4_summary.csv")
 cells = pd.read_csv(RES / "cells.csv")
 
 
@@ -92,6 +101,25 @@ def matr_mean(summary, method, k):
     """Mean over the four held-out batches (unweighted, as in the R2/R3 gates)."""
     s = summary[(summary.method == method) & (summary.k == k)].set_index("heldout").loc[BATCHES]
     return s
+
+
+def r4_k5(method):
+    """R4 summary rows per held-out batch at k = 5; (v) is k-independent (stored as k = 0)."""
+    return matr_mean(r4s, method, 0 if method == "v_weighted" else 5)
+
+
+# R4 reproduces R3 for the shared methods (paired draws), so R3 and R4 rows sit in one table
+for m in ["none", "i_bias", "iii_honest"]:
+    a, b = r4_k5(m), matr_mean(r3s, m, 5)
+    for c in ["coverage", "width", "winkler"]:
+        assert np.allclose(a[c].values, b[c].values, atol=1e-12), (m, c)
+_v = r4_k5("v_weighted")
+V_SHARE_INF = _v.n_inf.sum() / _v.n_cells.sum()
+close(V_SHARE_INF, 0.882)
+close(_v.coverage.mean(), 0.959); close(_v.coverage.min(), 0.913)
+close(r4_k5("vi_refit").coverage.mean(), 0.821); close(r4_k5("vi_refit").coverage.min(), 0.734)
+close(r4_k5("vi_refit_w5").coverage.mean(), 0.828); close(r4_k5("vi_refit_w5").coverage.min(), 0.720)
+close(r4_k5("iii_honest").coverage.min(), 0.806)
 
 # ---------------------------------------------------------------- recorded confirmatory values
 conf_sum = {d: pd.read_csv(RES / "conf" / d / "summary.csv") for d in CONF}
@@ -122,41 +150,61 @@ def fig1():
          "(iii), k = 5, per dataset: mean\n0.85-0.95, every group >= 0.80,\nwidth <= 1.3x (a); need 2 of 3\ndatasets, with (a) failing there",
          "FAIL", "Tongji PASS; SNL, ZN-coin FAIL\n(1 of 3; (a) infinite, n_cal < 9)"),
     ]
-    vcol = {"PASS": GREEN, "PASS*": GOLD, "VOID": GREY, "FAIL": "#d64545"}
-    fig, ax = plt.subplots(figsize=(9.6, 6.2))
-    ax.set_xlim(0, 13.4); ax.set_ylim(0, 11); ax.axis("off")
-    cols = {"round": 0.3, "what": 2.15, "gate": 5.3, "verdict": 8.85, "obs": 9.8}
-    ax.add_patch(plt.Rectangle((0, 2.35), 13.4, 7.75, color="#eef4fc", zorder=0))
-    ax.add_patch(plt.Rectangle((0, 0.0), 13.4, 2.15, color="#e8f8f3", zorder=0))
+    # R4 (development data again, after the confirmatory test) and C2 (declared, not run)
+    iii, v = r4_k5("iii_honest"), r4_k5("v_weighted")
+    vi, viw = r4_k5("vi_refit"), r4_k5("vi_refit_w5")
+    rounds += [
+        ("R4", "MATR", "Baselines on the R3 draws:\nweighted conformal (v), refit (vi),\nrefit with weight 5 (vi-w)",
+         "k = 5: (iii) highest worst-batch\ncov. (finite intervals) AND lowest\nWinkler among mean cov. 0.85-0.95", "HOLDS†",
+         f"worst batch: (iii) {iii.coverage.min():.3f}, (vi) {vi.coverage.min():.3f},\n"
+         f"(vi-w) {viw.coverage.min():.3f}; (v) infinite for\n{100 * V_SHARE_INF:.0f}% of cells (none finite in b2)"),
+        ("C2", "BatteryLife v12", "Second confirmatory test;\nselection: >= 3 groups of >= 20\ncells, download <= 4 GB",
+         "Dataset selection rule fixed\nbefore any data were opened", "NOT RUN",
+         "Declared, not run: no qualifying\ndataset (at most 2 groups of\n>= 20 cells in 15 datasets)"),
+    ]
+    assert (v.n_finite[v.index == "b2"] == 0).all()
+    phase = {"Pilot": "dev", "R1": "dev", "R2": "dev", "R3": "dev", "Confirmatory": "conf", "R4": "dev", "C2": "conf"}
+    pcol = {"dev": BLUE, "conf": "#00a383"}
+    vcol = {"PASS": GREEN, "PASS*": GOLD, "VOID": GREY, "FAIL": "#d64545", "HOLDS†": GOLD, "NOT RUN": GREY}
+    n = len(rounds)
+    step, h = 1.9, 1.62
+    top = 0.6 + step * n
+    fig, ax = plt.subplots(figsize=(9.6, 0.72 * n + 1.0))
+    ax.set_xlim(0, 13.4); ax.set_ylim(0, top + 0.75); ax.axis("off")
+    cols = {"round": 0.42, "what": 2.25, "gate": 5.35, "verdict": 8.75, "obs": 9.85}
     for key, lab in [("round", "Round"), ("what", "What changed"), ("gate", "Pre-registered gate"),
                      ("verdict", "Verdict"), ("obs", "Recorded result")]:
-        ax.text(cols[key], 10.6, lab, fontsize=8, fontweight="bold", color=MUTED, va="center")
-    ax.plot([0.1, 13.3], [10.3, 10.3], color="#9aa5b1", lw=0.6)
-    ax.text(13.25, 9.85, "DEVELOPMENT: MATR (169 LFP cells, 4 batches)", fontsize=7.5,
-            fontweight="bold", color=BLUE, va="center", ha="right")
-    ax.text(13.25, 1.9, "CONFIRMATION: new datasets, protocol frozen before download", fontsize=7.5,
-            fontweight="bold", color="#007a63", va="center", ha="right")
-    ys = [8.75, 6.95, 5.15, 3.35, 0.95]
+        ax.text(cols[key], top + 0.45, lab, fontsize=8, fontweight="bold", color=MUTED, va="center")
+    ax.plot([0.1, 13.3], [top + 0.15, top + 0.15], color="#9aa5b1", lw=0.6)
+    ys = [top - 0.15 - h / 2 - i * step for i in range(n)]
     for (name, data, what, gate, verdict, obs), y in zip(rounds, ys):
-        h = 1.45
         ax.add_patch(FancyBboxPatch((0.12, y - h / 2), 13.16, h, boxstyle="round,pad=0.02,rounding_size=0.08",
                                     fc="white", ec="#9aa5b1", lw=0.7, zorder=1))
-        ax.text(cols["round"], y + 0.2, name, fontsize=8.5 if len(name) > 6 else 9, fontweight="bold", color=INK, va="center")
-        ax.text(cols["round"], y - 0.12, data.replace(" / ", ", ").replace("SNL, Tongji, ", "SNL, Tongji,\n"), fontsize=6.5, color=MUTED, va="top")
+        ax.add_patch(plt.Rectangle((0.14, y - h / 2 + 0.03), 0.12, h - 0.06, color=pcol[phase[name]], lw=0, zorder=2))
+        ax.text(cols["round"], y + 0.3, name, fontsize=8.5 if len(name) > 6 else 9, fontweight="bold", color=INK, va="center")
+        ax.text(cols["round"], y + 0.02, data.replace(" / ", ", ").replace("SNL, Tongji, ", "SNL, Tongji,\n")
+                .replace("BatteryLife v12", "BatteryLife\nv12"), fontsize=6.5, color=MUTED, va="top", linespacing=1.15)
         ax.text(cols["what"], y, what, fontsize=6.8, color=INK, va="center", linespacing=1.3)
         ax.text(cols["gate"], y, gate, fontsize=6.8, color=INK, va="center", linespacing=1.3)
-        ax.add_patch(FancyBboxPatch((cols["verdict"] - 0.05, y - 0.2), 0.72, 0.4,
+        ax.add_patch(FancyBboxPatch((cols["verdict"] - 0.05, y - 0.2), 0.98, 0.4,
                                     boxstyle="round,pad=0.02,rounding_size=0.1", fc=vcol[verdict], ec="none", zorder=2))
-        ax.text(cols["verdict"] + 0.31, y, verdict, fontsize=7.5, fontweight="bold", color="white",
+        ax.text(cols["verdict"] + 0.44, y, verdict, fontsize=7.2, fontweight="bold", color="white",
                 ha="center", va="center", zorder=3)
         ax.text(cols["obs"], y, obs, fontsize=6.8, color=INK, va="center", linespacing=1.3)
     for y0, y1 in zip(ys[:-1], ys[1:]):
-        ax.annotate("", xy=(0.25, y1 + 0.74), xytext=(0.25, y0 - 0.74),
+        ax.annotate("", xy=(0.2, y1 + h / 2 + 0.02), xytext=(0.2, y0 - h / 2 - 0.02),
                     arrowprops=dict(arrowstyle="-|>", color="#9aa5b1", lw=0.9, shrinkA=0, shrinkB=0))
-    ax.text(0.3, -0.25, "*R2 passed by 0.004 and was judged not trusted. R3 PASS voided by addendum "
-            "(gate had no upper bound). After R3, MATR was frozen as development data.",
-            fontsize=6.3, color=MUTED, va="top")
     save(fig, "fig1_design")
+    CAPTIONS[1] = (
+        "Study design: the pre-registered rounds in the order they were run, with each gate and its verdict. "
+        "Blue bars mark development rounds on MATR (169 LFP cells, 4 batches); green bars mark confirmation on "
+        "new data, with the protocol or selection rule fixed before any data were opened. "
+        "*R2 passed by 0.004 and was judged not trusted. The R3 pass was voided by an addendum because the gate "
+        "had no upper bound. After R3, MATR was frozen as development data; R4 compared baselines on the same "
+        "draws and changed no earlier verdict. "
+        "†The R4 claim holds under the pre-registered rule, which computes worst-batch coverage over finite "
+        f"intervals only; if infinite intervals count as covering, (v) reaches {v.coverage.min():.3f} and the "
+        "claim does not hold.")
 
 
 # ============================================================ Figure 2: coverage by split
@@ -198,15 +246,16 @@ def fig2():
         ax.set_title(title, loc="left", fontsize=8.5)
         ax.set_ylim(0, 1.1); ax.grid(axis="y", color="#e6e6e6", lw=0.6, zorder=0)
     axes[0].set_ylabel("coverage of 90% interval")
-    fig.text(0.01, -0.09, "Split conformal (a), LightGBM. All three panels, S3 included, use R1 features (IR removed); the pilot "
-             f"gate used pilot features (S3 cluster 4: {s3_pilot_cl4:.3f}). Under each bar: n cells (S1: test cells per run).\n"
-             f"Dashed 0.90 target; orange below 0.80. \u2020 Cluster 4 is under-covered also in S1 ({s1_cl4['pilot']:.3f} pilot; "
-             f"{s1_cl4['R1']:.3f} R1), so its S3 shortfall is not only a hold-out effect.\n"
-             "S1/S3 from results/r1/r1_report.md (cell-weighted over runs); S2 in-range from results/r1/r1_inrange.csv; "
-             "S1 cluster 4 from results/gate_and_tables.md and results/r1/gate_and_tables.md.",
-             fontsize=6.5, color=MUTED)
     fig.tight_layout()
     save(fig, "fig2_coverage_by_split")
+    CAPTIONS[2] = (
+        "Coverage of split-conformal 90% intervals (a) with LightGBM on MATR under a random split (S1), with a "
+        "batch held out (S2, in-range cells) and with a protocol cluster held out (S3). "
+        "All three panels use R1 features (internal resistance removed); the pilot gate used pilot features "
+        f"(S3 cluster 4: {s3_pilot_cl4:.3f}). Under each bar: number of cells (S1: test cells per run). "
+        "S1 and S3 coverage is cell-weighted over runs. Dashed line, 0.90 target; orange bars, below 0.80. "
+        f"\u2020Cluster 4 is under-covered also in S1 ({s1_cl4['pilot']:.3f} pilot; {s1_cl4['R1']:.3f} R1), so its "
+        "S3 shortfall is not only a hold-out effect.")
 
 
 # ============================================================ Figure 3: miscentring
@@ -238,12 +287,13 @@ def fig3():
     axes[0].set_ylabel("predicted log10 cycle life")
     for ax in axes:
         ax.set_xlabel("true log10 cycle life")
-    fig.text(0.01, -0.07, "Split conformal (a), LightGBM, R1 features; intervals from seed 0 "
-             "(results/r1/per_cell_runs.csv). Blue covered, orange missed; hollow = outside training range. "
-             "Coverage and signed error (centre minus truth) over 5 seeds from results/r1/r1_inrange.csv.",
-             fontsize=6.2, color=MUTED, wrap=True)
     fig.tight_layout()
     save(fig, "fig3_miscentring")
+    CAPTIONS[3] = (
+        "Predicted against true log10 cycle life for each held-out MATR batch, with split-conformal 90% "
+        "intervals (a). LightGBM, R1 features; intervals from model seed 0. Blue, covered; orange, missed; "
+        "hollow markers, cells outside the training range. The in-range coverage and signed error (interval "
+        "centre minus truth) printed in each panel are over 5 seeds.")
 
 
 # ============================================================ Figure 4: coverage vs k (MATR)
@@ -275,11 +325,12 @@ def fig4():
     axes[0].set_ylabel("in-range coverage")
     h, l = axes[0].get_legend_handles_labels()
     fig.legend(h, l, loc="upper center", ncol=4, fontsize=7.2, bbox_to_anchor=(0.5, 1.07))
-    fig.text(0.01, -0.06, "MATR, batch held out, k labelled cells from the held-out batch; 100 runs per point "
-             "(results/r3/r3_summary.csv); (iii) needs k >= 2. Shaded band 0.85-0.95; dashed 0.90.\n"
-             "Uncorrected (a) mean coverage 0.49, off scale.", fontsize=6.5, color=MUTED)
     fig.tight_layout()
     save(fig, "fig4_coverage_vs_k")
+    CAPTIONS[4] = (
+        "In-range coverage of the corrected intervals on MATR against the number k of labelled cells from the "
+        "held-out batch. 100 runs per point; (iii) needs k ≥ 2. Shaded band, 0.85–0.95; dashed line, 0.90. "
+        "The uncorrected intervals (a) have mean coverage 0.49 at every k, below the plotted range.")
 
 
 # ============================================================ Figure 5: coverage vs width (k = 5)
@@ -302,9 +353,11 @@ def fig5():
     ax.set_xlim(0.40, 1.03); ax.set_ylim(0.18, 0.40)
     ax.grid(color="#eeeeee", lw=0.5, zorder=0)
     ax.set_title("MATR, k = 5 labelled cells", loc="left", fontsize=8.5)
-    fig.text(0.01, -0.03, "Source: results/r3/r3_summary.csv. Shaded 0.85-0.95.", fontsize=6.5, color=MUTED)
     fig.tight_layout()
     save(fig, "fig5_coverage_vs_width")
+    CAPTIONS[5] = (
+        "Mean in-range coverage against mean interval width for each method on MATR with k = 5 labelled cells. "
+        "Means over the four held-out batches. Shaded band, 0.85–0.95; dashed line, 0.90.")
 
 
 # ============================================================ Figure 6: confirmatory
@@ -343,11 +396,13 @@ def fig6():
                Line2D([], [], ls="none", marker="$\\infty$", ms=9, color=INK,
                       label="interval infinite, no bar (calibration n < 9)")]
     fig.legend(handles=handles, loc="upper center", ncol=4, fontsize=6.8, bbox_to_anchor=(0.5, 1.07))
-    fig.text(0.01, -0.09, "Group held out; n = evaluation cells per run. Dashed 0.90, dotted 0.80. Hatched, lighter bars: "
-             "groups with n < 10 evaluation cells, where one cell moves coverage by > 0.10.\nSNL 15C not "
-             "evaluable (4 in-range cells). Source: results/conf/<dataset>/summary.csv.", fontsize=6.5, color=MUTED)
     fig.tight_layout()
     save(fig, "fig6_confirmatory")
+    CAPTIONS[6] = (
+        "In-range coverage of uncorrected (a) and honest-recalibrated (iii) intervals at k = 5 for each held-out "
+        "group of the three confirmation datasets. n, evaluation cells per run. Dashed line, 0.90; dotted line, "
+        "0.80. Hatched, lighter bars: groups with fewer than 10 evaluation cells, where one cell moves coverage "
+        "by more than 0.10. SNL 15 °C was not evaluable (4 in-range cells).")
 
 
 # ============================================================ tables
@@ -360,20 +415,23 @@ def tex_escape(s):
     return s
 
 
-def write_table(name, df, caption, notes=""):
+def write_table(name, df, caption, notes="", env="table", colspec=None):
+    """caption: one descriptive sentence; notes: printed under the table. env 'sidewaystable' for wide tables."""
+    assert "results/" not in caption + notes and "docs/" not in caption + notes, name  # no repository paths
     md = [f"**{caption}**", "", "| " + " | ".join(df.columns) + " |", "|" + "---|" * len(df.columns)]
     md += ["| " + " | ".join(str(v) for v in r) + " |" for r in df.itertuples(index=False)]
     if notes:
         md += ["", notes]
     (TAB / f"{name}.md").write_text("\n".join(md) + "\n", encoding="utf-8")
-    tex = [r"\begin{table}[t]", r"\centering", r"\small", rf"\caption{{{tex_escape(caption)}}}",
-           rf"\label{{tab:{name}}}", r"\begin{tabular}{" + "l" * len(df.columns) + "}", r"\toprule",
+    tex = [rf"\begin{{{env}}}" + ("[t]" if env == "table" else ""), r"\centering", r"\small",
+           rf"\caption{{{tex_escape(caption)}}}",
+           rf"\label{{tab:{name}}}", r"\begin{tabular}{" + (colspec or "l" * len(df.columns)) + "}", r"\toprule",
            " & ".join(tex_escape(c) for c in df.columns) + r" \\", r"\midrule"]
     tex += [" & ".join(tex_escape(v) for v in r) + r" \\" for r in df.itertuples(index=False)]
     tex += [r"\bottomrule", r"\end{tabular}"]
     if notes:
         tex += [rf"\par\smallskip\footnotesize {tex_escape(notes)}"]
-    tex += [r"\end{table}"]
+    tex += [rf"\end{{{env}}}"]
     (TAB / f"{name}.tex").write_text("\n".join(tex) + "\n", encoding="utf-8")
 
 
@@ -395,9 +453,9 @@ def table_datasets():
                      ", ".join(f"{r[0]} {r[2]}" for r in grp), nf, f"{cl.group(1)}-{cl.group(2)}-{cl.group(3)}"])
     df = pd.DataFrame(rows, columns=["dataset", "role", "grouping", "cells (all / kept)", "kept cells per group",
                                      "features", "cycle life min-median-max"])
-    write_table("tab1_datasets", df, "Datasets",
-                "Sources: results/data_summary.md, results/conf/<dataset>/data_summary.md. Features from the first "
-                "100 cycles; no confirmatory dataset has usable dQ curves; Tongji and ZN-coin have no temperature.")
+    write_table("tab1_datasets", df, "Datasets used for development and confirmation, with their grouping and cell counts.",
+                "Features were computed from the first 100 cycles. No confirmation dataset has usable "
+                "capacity-voltage curves, and Tongji and ZN-coin have no temperature data.", env="sidewaystable")
 
 
 def table_gates():
@@ -411,20 +469,20 @@ def table_gates():
           ["Pilot", "S2 or S3 worst group", "< 0.80",
            f"S2 {w2.pilot_cov:.3f} ({w2.group.split(':')[1]}, n {int(w2.n)}); S3 {w3.pilot_cov:.3f} "
            f"({w3.group.split(':')[1]}, n {int(w3.n)})", "yes", ""],
-          ["Pilot", "VERDICT", "", "both criteria met", "", "PASS"]]
+          ["Pilot", "verdict", "", "both criteria met", "", "PASS"]]
     ir = inr_a[inr_a.subset == "in_range"].set_index("heldout_batch").loc[BATCHES]
     R += [["R1", "S1 mean pooled coverage", "0.87-0.93", f"{s1p.r1_cov:.3f}", "yes", ""],
           ["R1", "some batch in-range < 0.80, n >= 15", "< 0.80",
            ", ".join(f"{b} {ir.loc[b, 'coverage']:.3f} (n {int(ir.loc[b, 'n_cells'])})" for b in BATCHES),
            "yes (4/4)", ""],
-          ["R1", "VERDICT", "", "both criteria met", "", "PASS"]]
+          ["R1", "verdict", "", "both criteria met", "", "PASS"]]
     for k in [1, 2, 3, 5]:
         s = matr_mean(r2s, "ii_recal", k)
         ok = s.coverage.mean() >= 0.85 and s.coverage.min() >= 0.75
         R.append(["R2", f"(ii), k = {k}: mean; min batch", ">= 0.85; >= 0.75",
                   f"{s.coverage.mean():.3f}; {s.coverage.min():.3f} ({s.coverage.idxmin()})", "yes" if ok else "no",
                   ""])
-    R.append(["R2", "VERDICT", "", "criteria met at k = 3 and k = 5 (smallest k = 3)", "",
+    R.append(["R2", "verdict", "", "criteria met at k = 3 and k = 5 (smallest k = 3)", "",
               "PASS (not trusted: margin 0.004)"])
     for k in [1, 2, 3, 5]:
         s = matr_mean(r3s, "iv_batch", k)
@@ -432,7 +490,7 @@ def table_gates():
         R.append(["R3", f"(iv), k = {k}: mean; min batch", ">= 0.85; >= 0.80",
                   f"{s.coverage.mean():.3f}; {s.coverage.min():.3f} ({s.coverage.idxmin()})", "yes" if ok else "no",
                   ""])
-    R.append(["R3", "VERDICT", "", "met at every k <= 5, by over-coverage", "",
+    R.append(["R3", "verdict", "", "met at every k <= 5, by over-coverage", "",
               "VOID (addendum: gate had no upper bound)"])
     verdicts = {"SNL": "FAIL", "Tongji": "PASS", "ZN-coin": "FAIL"}
     for d in CONF:
@@ -448,21 +506,21 @@ def table_gates():
               [f"Conf. {d}", "width (iii) / width (a)", "<= 1.3", ratio, "yes" if c3 else "no", ""],
               [f"Conf. {d}", "(a) fails: some group < 0.80", "required", "; ".join(afail),
                "yes" if (a.coverage < 0.80).any() else "no", ""],
-              [f"Conf. {d}", "VERDICT", "", ("criteria met: " + ", ".join(str(i) for i, ok in [(1, 0.85 <= m <= 0.95), (2, mn >= 0.80), (3, c3)] if ok)
+              [f"Conf. {d}", "verdict", "", ("criteria met: " + ", ".join(str(i) for i, ok in [(1, 0.85 <= m <= 0.95), (2, mn >= 0.80), (3, c3)] if ok)
                 + "; not met: " + (", ".join(str(i) for i, ok in [(1, 0.85 <= m <= 0.95), (2, mn >= 0.80), (3, c3)] if not ok) or "none")
                 + ("; (a) fails" if (a.coverage < 0.80).any() else "; (a) does not fail")),
                "", f"gate {verdicts[d]}"]]
     R.append(["Conf. overall", "gate + (a) fails in >= 2 of 3 datasets", ">= 2", "1 (Tongji)", "no", ""])
-    R.append(["Conf. overall", "VERDICT", "", "", "", "FAIL"])
+    R.append(["Conf. overall", "verdict", "", "", "", "FAIL"])
     df = pd.DataFrame(R, columns=["round", "criterion", "threshold", "observed", "met", "verdict"])
-    write_table("tab2_gates", df, "All pre-registered gates",
-                "VERDICT rows give each round's outcome; criterion rows show only whether that criterion was met. "
+    write_table("tab2_gates", df, "Pre-registered gates of the pilot, rounds R1-R3 and the confirmatory test, "
+                "with the observed values and verdicts.",
+                "Verdict rows give each round's outcome; criterion rows show only whether that criterion was met. "
                 "R2 and R3 gates required some k <= 5 to meet both criteria, so k rows marked no do not decide the verdict. "
-                "Coverage of nominal 90% intervals. Pilot/R1: split conformal (a), LightGBM. R2/R3 means are "
+                "Coverage of nominal 90% intervals. Pilot and R1: split conformal (a), LightGBM. R2 and R3 means are "
                 "unweighted over the 4 held-out MATR batches, in-range cells. Confirmatory: leave-one-group-out, "
-                "in-range cells, means over evaluable groups; ∞ = interval infinite in all runs (calibration n < 9), "
-                "counted as covered. Sources: results/r1/r1_report.md, results/r1/r1_inrange.csv, "
-                "results/r2/r2_summary.csv, results/r3/r3_summary.csv, results/conf/<dataset>/summary.csv.")
+                "in-range cells, means over evaluable groups; ∞, interval infinite in all runs (calibration n < 9), "
+                "counted as covered.", env="sidewaystable")
 
 
 def table_methods():
@@ -492,6 +550,20 @@ def table_methods():
         assert ninf == 0
         R.append(row("MATR (dev.)", m, s, pd.Series(False, index=s.index), f"{ninf}/{len(rr)}"))
     close(matr_mean(r3s, "iii_honest", 5).coverage.mean(), 0.887)
+    # R4 baselines (same draws as R3). (v): per-cell infinite intervals, counted as covering (marked †)
+    v = r4_k5("v_weighted")
+    assert (v.n_runs == 5).all() and np.isinf(v.width).all() and np.isinf(v.winkler).all()
+    R.append(["MATR (dev.)", METHOD_STYLE["v_weighted"][0], f"{v.coverage.mean():.3f}†",
+              f"{v.coverage.min():.3f} ({v.coverage.idxmin()})†",
+              ", ".join(f"{b} {100 * v.loc[b, 'share_inf']:.0f}%" for b in BATCHES) + " of cells",
+              "∞", "∞", f"{int(v.n_inf.sum())}/{int(v.n_cells.sum())} cells ({100 * V_SHARE_INF:.0f}%)"])
+    v_fin = ", ".join(f"{v.loc[b, 'coverage_finite_only']:.3f} ({b})" for b in BATCHES if v.loc[b, "n_finite"] > 0)
+    v_nofin = [b for b in BATCHES if v.loc[b, "n_finite"] == 0]
+    assert v_nofin == ["b2"], v_nofin
+    for m in ["vi_refit", "vi_refit_w5"]:
+        s = r4_k5(m)
+        assert (s.n_inf == 0).all() and (s.n_runs == 100).all()
+        R.append(row("MATR (dev.)", m, s, pd.Series(False, index=s.index), f"0/{int(s.n_runs.sum())}"))
     cmap = {"a_none": "none", "i_bias": "i_bias", "iii_honest": "iii_honest", "iv_batch": "iv_batch"}
     for d in CONF:
         for m, key in cmap.items():
@@ -500,14 +572,18 @@ def table_methods():
             R.append(row(d, key, s, s.n_inf == 100, f"{int(s.n_inf.sum())}/{100 * len(s)}"))
     df = pd.DataFrame(R, columns=["dataset", "method", "mean coverage (finite groups)", "min group (finite)",
                                   "groups with infinite intervals", "mean width (log10)", "mean Winkler",
-                                  "infinite runs"])
-    write_table("tab3_methods_k5", df, "Method comparison at k = 5 labelled cells from the held-out group",
+                                  "infinite intervals"])
+    write_table("tab3_methods_k5", df, "Coverage, width and Winkler score of each interval method with k = 5 labelled "
+                "cells from the held-out group, on MATR and the three confirmation datasets.",
                 f"Coverage means and minima are unweighted over held-out groups whose intervals are finite; groups whose "
                 f"intervals are infinite in every run (calibration n < 9) are shown as ∞ and excluded. {n_excl_total} "
                 f"group-method entries were excluded in total: SNL (a) and (i) 2 of 2 groups each, ZN-coin (a) and (i) "
                 f"1 of 3 groups each (package1); none in MATR or Tongji. Width and Winkler are ∞ when any group is infinite. "
-                "(ii) was not run in the confirmatory protocol. Sources: results/r3/r3_summary.csv, results/r3/r3_runs.csv, "
-                "results/conf/<dataset>/summary.csv.")
+                "(ii) was not run in the confirmatory protocol. (v), (vi) and (vi-w) were added in R4 on the same draws "
+                "as R3. †(v) gives infinite intervals for individual cells; these are counted as covering, and its "
+                "width and Winkler score are therefore infinite. Over finite intervals only, its coverage is "
+                f"{v_fin}, with no finite interval in {', '.join(v_nofin)}. (v) uses no labelled cells, so it is "
+                "evaluated on all in-range cells of the held-out batch, with 5 runs per batch.", env="sidewaystable")
     assert n_excl_total == 6, n_excl_total
 
 
@@ -527,16 +603,45 @@ def table_gpr():
             close(num(gcov), all_cov[b])  # caption quotes these all-cells values
     df = pd.DataFrame(R, columns=["held-out batch", "n (in-range)", "GPR coverage", "GPR width", "GPR signed err.",
                                   "split conf. coverage", "split conf. width", "split conf. signed err."])
-    write_table("tab4_gpr_vs_split", df, "GPR vs split conformal (a), LightGBM, MATR batch held out: IN-RANGE cells only",
-                "Subset: in-range held-out cells (true life within the training range); GPR values are the in_range rows of the GPR "
-                "table in results/r2/r2_report.md. The same table's all-cells rows give GPR b1 0.707, b2 0.349, b3 0.750, "
-                "b4 0.733 (pooled 0.633), the values quoted in the R2 text; b3/b4 have no out-of-range cells. "
-                "GPR: central 90% Gaussian interval (R2 secondary). Split conformal: R1 features; width = 2 x recorded mean half-width. Widths in log10; "
-                "signed error = interval centre minus truth. GPR S1 coverage 0.898. Sources: results/r2/r2_report.md, "
-                "results/r1/r1_inrange.csv.")
+    write_table("tab4_gpr_vs_split", df, "Coverage, width and signed error of Gaussian-process (GPR) and split-conformal (a) "
+                "intervals on the in-range cells of each held-out MATR batch.",
+                "In-range cells are held-out cells whose true life lies within the training range. Over all held-out "
+                "cells, GPR coverage is 0.707 (b1), 0.349 (b2), 0.750 (b3) and 0.733 (b4), pooled 0.633; b3 and b4 have "
+                "no out-of-range cells. GPR: central 90% Gaussian interval (R2 secondary analysis). Split conformal: "
+                "LightGBM, R1 features; width = 2 x recorded mean half-width. Widths in log10 units; signed error = "
+                "interval centre minus truth. GPR coverage under the random split S1 is 0.898.")
+
+
+def table_inventory_c2():
+    """Supplementary Table S1: the final C2 Step 1 inventory, verbatim from docs/protocol_confirmatory_c2.md."""
+    rows = md_rows(ROOT / "docs" / "protocol_confirmatory_c2.md", r"^## Final Step 1 inventory")
+    assert len(rows) == 15, len(rows)
+    clean = lambda s: s.replace("`", "").replace("·", ";")
+    R = [[r[0], r[1], r[2], r[3], clean(r[4])] for r in rows]
+    by = {r[0]: r for r in R}
+    assert by["MICH"][2] == "40" and by["Farasis (v12, Hugging Face only)"][2] == "123"
+    assert by["Farasis (v12, Hugging Face only)"][3] == "120.8" and by["SDU"][2] == "86"
+    assert "BL 20 / MC 20" in by["MICH"][4] and "b1 73 / b2 31" in by["Farasis (v12, Hugging Face only)"][4]
+    # check against the manuscript's statement: no dataset has 3 groups of >= 20 cells (maximum 2)
+    assert sum(1 for r in rows if "2 groups ≥ 20" in r[5]) == 2
+    df = pd.DataFrame(R, columns=["dataset", "chemistry / format", "cells", "download (GB)",
+                                  "grouping variables: cells per group"])
+    write_table("tabS1_c2_inventory", df, "Inventory of the 15 BatteryLife datasets not used before, screened for the "
+                "second confirmatory test.",
+                "Counts come from dataset metadata, README files and file names only; no cell data or cycle-life "
+                "values were opened. Already used and excluded: MATR, SNL, Tongji and ZN-coin. Selection rule: at "
+                "least three groups of at least 20 cells under one grouping variable, total download at most 4 GB. "
+                "No dataset qualified; the maximum was two groups (MICH, Farasis). Undocumented: a file-name index "
+                "whose meaning is not documented, not treated as a grouping.",
+                env="sidewaystable", colspec=r"p{3.2cm}p{4.2cm}rrp{11.5cm}")
 
 
 if __name__ == "__main__":
-    for f in [fig1, fig2, fig3, fig4, fig5, fig6, table_datasets, table_gates, table_methods, table_gpr]:
+    for f in [fig1, fig2, fig3, fig4, fig5, fig6, table_datasets, table_gates, table_methods, table_gpr,
+              table_inventory_c2]:
         f()
         print("done", f.__name__)
+    assert sorted(CAPTIONS) == [1, 2, 3, 4, 5, 6]
+    for k, c in CAPTIONS.items():
+        assert "results/" not in c and "docs/" not in c, k
+    (FIG / "captions.json").write_text(json.dumps(CAPTIONS, ensure_ascii=False, indent=1), encoding="utf-8")

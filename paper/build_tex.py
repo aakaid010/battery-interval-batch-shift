@@ -1,0 +1,397 @@
+"""Mechanical Markdown -> LaTeX conversion of paper/draft/*.md into paper/overleaf/main.tex.
+
+Text is carried over verbatim: only escaping, markup conversion (including inline maths for
+symbols such as log10, S_src and Qd), citation commands, cross-references and red marker
+colouring are applied. Figure captions come from paper/figures/captions.json and table
+captions from paper/tables/*.tex, both written by paper/make_exhibits.py.
+
+Usage (from repo root):  python paper/build_tex.py [report.json]
+"""
+import json
+import re
+import shutil
+import sys
+from pathlib import Path
+
+PAPER = Path(__file__).resolve().parent
+DRAFT = PAPER / "draft"
+OUT = PAPER / "overleaf"
+
+TITLE = ("Conformal intervals for battery cycle-life prediction fail under batch shift: "
+         "a pre-registered study of few-shot recalibration")
+
+# ---------------------------------------------------------------- exhibits
+CAPTIONS = {int(k): v for k, v in json.loads((PAPER / "figures" / "captions.json").read_text(encoding="utf-8")).items()}
+FIGFILES = {1: "fig1_design", 2: "fig2_coverage_by_split", 3: "fig3_miscentring", 4: "fig4_coverage_vs_k",
+            5: "fig5_coverage_vs_width", 6: "fig6_confirmatory"}
+FIGWIDTH = {5: "0.6\\textwidth"}
+# Draft table numbers -> table files. LaTeX numbers tables in order of first citation; the
+# drafts' own numbers only identify which table is meant.
+TABFILES = {1: "tab1_datasets", 2: "tab2_gates", 3: "tab3_methods_k5", 4: "tab4_gpr_vs_split"}
+FEATURE_CAPTION = "Features computed for each cell from cycles 1\u2013100."
+
+# ---------------------------------------------------------------- citations
+MARKER_CITES = {
+    "cite Severson 2019; Attia 2020": "severson2019,attia2020",
+    "cite Vovk; Angelopoulos and Bates": "vovk2005,angelopoulos2023",
+    "cite Tibshirani et al. 2019; Barber et al. 2023": "tibshirani2019,barber2023",
+    "cite Vovk": "vovk2005",
+    "cite reviews": None,
+}
+AUTHOR_YEAR = [  # (verbatim text, replacement); applied outside markers only
+    ("(Zhang et al., BatLiNet)", r"(\citealp{zhang2025batlinet}, BatLiNet)"),
+    ("such as BatteryML and BatteryLife", r"such as BatteryML \citep{zhang2024batteryml} and BatteryLife"),
+    ("Severson et al. (2019)", r"\citet{severson2019}"),
+    ("Attia et al. (2020)", r"\citet{attia2020}"),
+    ("(Tan et al., 2025)", r"\citep{tan2025}"),
+    ("Yu et al. (2024)", r"\citet{yu2024}"),
+    ("Javanmardi and Hüllermeier (2022)", r"\citet{javanmardi2022}"),
+    ("Wu et al. (2026)", r"\citet{wu2026}"),
+    ("Pregowska and Marynowicz (2026)", r"\citet{pregowska2026}"),
+    ("Liu (2026)", r"\citet{liu2026}"),
+    ("(Preger et al., 2020)", r"\citep{preger2020}"),
+    ("(Zhu et al., 2022)", r"\citep{zhu2022}"),
+    ("Tibshirani et al. (2019)", r"\citet{tibshirani2019}"),
+]
+MARKER_RE = re.compile(r"\[((?:cite|verify|list per dataset|add GitHub)[^\]]*)\]")
+
+# ---------------------------------------------------------------- inline maths (typesetting only)
+MATH_EXACT = [  # whole expressions first
+    ("σ_w = (Σe² / (N − C))^{1/2}", r"$\sigma_w = (\Sigma e^2 / (N - C))^{1/2}$"),
+    ("S_src = {|y_i − ŷ_i|}", r"$S_\mathrm{src} = \{|y_i - \hat{y}_i|\}$"),
+    ("q_src = q(S_src)", r"$q_\mathrm{src} = q(S_\mathrm{src})$"),
+    ("r_j = y_j − ŷ_j", r"$r_j = y_j - \hat{y}_j$"),
+    ("q_w = q(|e|)", r"$q_w = q(|e|)$"),
+]
+MATH_SYMBOLS = {"S_src": r"S_\mathrm{src}", "q_src": r"q_\mathrm{src}", "q_v": "q_v", "q_w": "q_w", "e_c": "e_c",
+                "r_j": "r_j", "y_j": "y_j", "y_i": "y_i", "ŷ_i": r"\hat{y}_i", "ŷ_j": r"\hat{y}_j", "σ_w": r"\sigma_w"}
+MATH_SYM_RE = re.compile(r"(?<![\w\\])(" + "|".join(re.escape(k) for k in MATH_SYMBOLS) + r")(?!\w)")
+
+markers = []      # (section label, marker text) for TODO.md
+cite_uses = []    # citations inserted, for the report
+math_uses = {}    # converted symbol -> count, for the report
+current_section = ""
+
+
+def esc(s):
+    out = []
+    for ch in s:
+        out.append({"\\": r"\textbackslash{}", "&": r"\&", "%": r"\%", "$": r"\$", "#": r"\#", "_": r"\_",
+                    "{": r"\{", "}": r"\}", "~": r"\textasciitilde{}", "^": r"\textasciicircum{}"}.get(ch, ch))
+    return "".join(out)
+
+
+def inline(s):
+    """Convert one Markdown text run to LaTeX."""
+    s = s.replace("\\[", "[").replace("\\]", "]").replace("\\_", "_")
+    held = []
+
+    def hold(tex):
+        held.append(tex)
+        return f"\x00{len(held) - 1}\x00"
+
+    def marker(m):
+        text = m.group(1)
+        markers.append((current_section, "[" + text + "]"))
+        tex = r"\mk{[" + esc(text) + "]}"
+        keys = MARKER_CITES.get(text)
+        if keys:
+            tex += r"~\citep{" + keys + "}"
+            cite_uses.append(keys)
+        return hold(tex)
+
+    s = MARKER_RE.sub(marker, s)
+    for old, new in AUTHOR_YEAR:
+        while old in s:
+            cite_uses.append(new)
+            s = s.replace(old, hold(new), 1)
+
+    def mathhold(key, tex):
+        math_uses[key] = math_uses.get(key, 0) + 1
+        return hold(tex)
+
+    for old, new in MATH_EXACT:
+        while old in s:
+            s = s.replace(old, mathhold(old, new), 1)
+    s = MATH_SYM_RE.sub(lambda m: mathhold(m.group(1), "$" + MATH_SYMBOLS[m.group(1)] + "$"), s)
+    s = re.sub(r"\blog10\b", lambda m: mathhold("log10", r"$\log_{10}$"), s)
+    s = re.sub(r"\bQd\b", lambda m: mathhold("Qd", r"$Q_\mathrm{d}$"), s)
+    s = re.sub(r"\bFig\. (\d)", lambda m: hold(r"Fig.~\ref{fig:" + m.group(1) + "}"), s)
+    s = re.sub(r"\bTable (\d)", lambda m: hold(r"Table~\ref{tab:" + TABFILES[int(m.group(1))] + "}"), s)
+    s = re.sub(r"\bSection (\d(?:\.\d)?)", lambda m: hold(r"Section~\ref{sec:" + m.group(1) + "}"), s)
+    s = re.sub(r'"([^"]+)"', lambda m: hold("``") + m.group(1) + hold("''"), s)
+    bold = []
+    s = re.sub(r"\*\*(.+?)\*\*", lambda m: (bold.append(m.group(1)), f"\x01{len(bold) - 1}\x01")[1], s)
+    ital = []
+    s = re.sub(r"(?<![\w*])\*([^*]+?)\*(?![\w*])", lambda m: (ital.append(m.group(1)), f"\x02{len(ital) - 1}\x02")[1], s)
+    s = esc(s)
+    s = re.sub("\x01(\\d+)\x01", lambda m: r"\textbf{" + esc(bold[int(m.group(1))]) + "}", s)
+    s = re.sub("\x02(\\d+)\x02", lambda m: r"\emph{" + esc(ital[int(m.group(1))]) + "}", s)
+    for _ in range(3):  # held items may sit inside bold/italic text
+        s = re.sub("\x00(\\d+)\x00", lambda m: held[int(m.group(1))], s)
+    return s
+
+
+def md_table(rows):
+    """The draft's Markdown feature table, as a numbered and captioned table float."""
+    cells = [[c.strip() for c in r.strip().strip("|").split("|")] for r in rows]
+    head, body = cells[0], [r for r in cells[2:]]
+    out = [r"\begin{table}[t]", r"\centering", r"\small", r"\caption{" + inline(FEATURE_CAPTION) + "}",
+           r"\label{tab:features}", r"{\def\arraystretch{1.15}\renewcommand{\baselinestretch}{1}\selectfont",
+           r"\begin{tabularx}{\textwidth}{@{}p{0.22\textwidth}p{0.3\textwidth}X@{}}",
+           r"\toprule", " & ".join(r"\textbf{" + inline(c) + "}" for c in head) + r" \\", r"\midrule"]
+    out += [" & ".join(inline(c) for c in r) + r" \\" for r in body]
+    out += [r"\bottomrule", r"\end{tabularx}}", r"\end{table}"]
+    return "\n".join(out)
+
+
+def fig_env(n):
+    w = FIGWIDTH.get(n, r"\textwidth")
+    return "\n".join([r"\begin{figure}[tbp]", r"\centering",
+                      rf"\includegraphics[width={w}]{{figures/{FIGFILES[n]}.pdf}}",
+                      r"\caption{" + inline(CAPTIONS[n]) + "}", rf"\label{{fig:{n}}}", r"\end{figure}"])
+
+
+def tab_env(n):
+    return r"\inputtable{tables/" + TABFILES[n] + "}"
+
+
+placed_figs, placed_tabs = set(), []
+
+
+def floats_after(md_block):
+    """Floats first cited in this block go right after it, in order of citation, so that LaTeX
+    numbers figures and tables in order of first citation."""
+    out = []
+    for m in re.finditer(r"\b(Fig\.|Table) (\d)", md_block):
+        kind, n = m.group(1), int(m.group(2))
+        if kind == "Fig." and n not in placed_figs:
+            placed_figs.add(n)
+            out.append(fig_env(n))
+        elif kind == "Table" and TABFILES[n] not in placed_tabs:
+            placed_tabs.append(TABFILES[n])
+            out.append(tab_env(n))
+    return out
+
+
+def convert(md_text, skip_after=None):
+    """Return {section number or name: latex body} for one draft file."""
+    global current_section
+    lines = md_text.split("\n")
+    sections, key, buf = {}, None, []
+    i = 0
+
+    def flush_para(par):
+        if par:
+            text = " ".join(par)
+            buf.append(inline(text))
+            buf.extend(floats_after(text))
+
+    para = []
+    while i < len(lines):
+        ln = lines[i]
+        if skip_after and ln.startswith(skip_after):
+            break
+        m2 = re.match(r"^## (?:(\d)\. )?(.+)$", ln)
+        m3 = re.match(r"^### (?:(\d\.\d) )?(.+)$", ln)
+        if m2:
+            flush_para(para); para = []
+            if key is not None:
+                sections[key] = "\n\n".join(buf)
+            key, buf = (m2.group(1) or m2.group(2)), []
+            current_section = (f"Section {m2.group(1)}. " if m2.group(1) else "") + m2.group(2)
+            if m2.group(1):
+                buf.append(r"\section{" + inline(m2.group(2)) + r"}\label{sec:" + m2.group(1) + "}")
+            i += 1; continue
+        if key is None:          # draft title, date and drafting note before the first section
+            i += 1; continue
+        if m3:
+            flush_para(para); para = []
+            current_section = f"Section {m3.group(1)} {m3.group(2)}"
+            buf.append(r"\subsection{" + inline(m3.group(2)) + r"}\label{sec:" + m3.group(1) + "}")
+            i += 1; continue
+        if ln.startswith("```latex"):
+            flush_para(para); para = []
+            j = i + 1; eq = []
+            while not lines[j].startswith("```"):
+                eq.append(lines[j]); j += 1
+            buf.append("\\begin{equation}\n" + "\n".join(eq) + "\n\\end{equation}")
+            i = j + 1; continue
+        if ln.startswith("|"):
+            flush_para(para); para = []
+            rows = []
+            while i < len(lines) and lines[i].startswith("|"):
+                rows.append(lines[i]); i += 1
+            placed_tabs.append("features")
+            buf.append(md_table(rows)); continue
+        mo = re.match(r"^(\d+)\. (.+)$", ln)
+        mu = re.match(r"^- (.+)$", ln)
+        if mo or mu:
+            flush_para(para); para = []
+            env = "enumerate" if mo else "itemize"
+            pat = r"^\d+\. (.+)$" if mo else r"^- (.+)$"
+            items = []
+            while i < len(lines) and re.match(pat, lines[i]):
+                items.append(re.match(pat, lines[i]).group(1)); i += 1
+            buf.append(f"\\begin{{{env}}}\n" + "\n".join(r"\item " + inline(t) for t in items) + f"\n\\end{{{env}}}")
+            buf.extend(floats_after(" ".join(items)))
+            continue
+        if ln.strip() == "":
+            flush_para(para); para = []
+        else:
+            para.append(ln.strip())
+        i += 1
+    flush_para(para)
+    if key is not None:
+        sections[key] = "\n\n".join(buf)
+    return sections
+
+
+read = lambda name: (DRAFT / name).read_text(encoding="utf-8")
+# Convert in reading order so floats are numbered in order of first citation.
+d01, d02, d03 = read("01_front_and_discussion.md"), read("02_data_methods.md"), read("03_results.md")
+s01a = convert(d01.split("\n## 7. ")[0])                       # Abstract..Section 2 come first in the paper
+s02 = convert(d02, skip_after="### Items to verify before submission")
+s03 = convert(d03)
+s01b = convert("## 7. " + d01.split("\n## 7. ")[1])             # Sections 7, 8, 9, Abstract, Keywords
+
+abstract_md = s01b.pop("Abstract")
+kw_line = re.search(r"\*\*Keywords:\*\* (.+)", d01).group(1)
+abstract_tex = abstract_md.replace(r"\textbf{Keywords:} " + inline(kw_line), "").strip()
+keywords_tex = r" \sep ".join(inline(k.strip()) for k in kw_line.split(";"))
+body = "\n\n".join([s01a["1"], s01a["2"], s02["3"], s02["4"], s03["5"], s03["6"],
+                    s01b["7"], s01b["8"], s01b["9"]])
+abstract_plain = re.search(r"\n## Abstract\n\n(.+?)\n\n\*\*Keywords", d01, re.S).group(1)
+
+checklist = d02.split("### Items to verify before submission")[1].strip()
+
+preamble = r"""\documentclass[preprint,review,12pt,authoryear]{elsarticle}
+
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{adjustbox}
+\usepackage{rotating}
+\usepackage{newunicodechar}
+\usepackage{textcomp}
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
+\usepackage{orcidlink}
+
+% Unicode characters used verbatim in the draft text
+\newunicodechar{−}{\ensuremath{-}}
+\newunicodechar{ŷ}{\ensuremath{\hat{y}}}
+\newunicodechar{σ}{\ensuremath{\sigma}}
+\newunicodechar{α}{\ensuremath{\alpha}}
+\newunicodechar{δ}{\ensuremath{\delta}}
+\newunicodechar{Σ}{\ensuremath{\Sigma}}
+\newunicodechar{∈}{\ensuremath{\in}}
+\newunicodechar{≤}{\ensuremath{\le}}
+\newunicodechar{≥}{\ensuremath{\ge}}
+\newunicodechar{⌈}{\ensuremath{\lceil}}
+\newunicodechar{⌉}{\ensuremath{\rceil}}
+\newunicodechar{∞}{\ensuremath{\infty}}
+\newunicodechar{₄}{\ensuremath{_4}}
+\newunicodechar{²}{\ensuremath{^2}}
+\newunicodechar{†}{\textsuperscript{\textdagger}}
+
+% Open-item markers ([cite], [verify], ...) and placeholders stay visible in red; see TODO.md
+\newcommand{\mk}[1]{\textcolor{red}{#1}}
+
+% Tables are \input from tables/*.tex (written by make_exhibits.py); this wrapper sets single
+% spacing and shrinks a tabular that is larger than the space available.
+\newcommand{\inputtable}[1]{{%
+  \def\baselinestretch{1}\selectfont% single-spaced tables despite the review option
+  \let\origtabular\tabular\let\endorigtabular\endtabular
+  \renewenvironment{tabular}{\begin{adjustbox}{max totalsize={\linewidth}{0.92\textwidth}}\origtabular}{\endorigtabular\end{adjustbox}}%
+  \input{#1}}}
+
+% allow a little extra interword space so long file paths inside markers do not overrun the margin
+\setlength{\emergencystretch}{3em}
+
+\journal{\mk{[Journal name]}}
+
+\begin{document}
+
+\begin{frontmatter}
+
+\title{""" + TITLE + r"""}
+
+\author[cuet]{Kazi Ahsan Ahmed Akaid\corref{cor1}\,\orcidlink{0009-0004-2553-1243}}
+\ead{akaid0001@gmail.com}
+\cortext[cor1]{Corresponding author. ORCID: 0009-0004-2553-1243}
+\affiliation[cuet]{organization={Department of Mechanical Engineering, Chittagong University of Engineering \& Technology (CUET)},
+            city={Chattogram},
+            country={Bangladesh}}
+
+% ---- Second author (placeholder) ----
+% \author[aff2]{Second Author Name\,\orcidlink{0000-0000-0000-0000}}
+% \ead{second.author@example.org}
+% \affiliation[aff2]{organization={Department, University},
+%             city={City},
+%             country={Country}}
+
+% Highlights: 3-5 bullets, at most 85 characters each (including spaces)
+\begin{highlights}
+\item \mk{[Highlight 1: at most 85 characters]}
+\item \mk{[Highlight 2: at most 85 characters]}
+\item \mk{[Highlight 3: at most 85 characters]}
+\item \mk{[Highlight 4 (optional): at most 85 characters]}
+\item \mk{[Highlight 5 (optional): at most 85 characters]}
+\end{highlights}
+
+\begin{abstract}
+"""
+
+backmatter = r"""
+\section*{Data and code availability}
+Code repository: \mk{[GitHub repository URL]}. Archived release: \mk{[Zenodo DOI]}.
+
+\section*{CRediT authorship contribution statement}
+\mk{[CRediT statement to be added by the author(s)]}
+
+\section*{Declaration of competing interest}
+\mk{[Declaration of competing interest to be added by the author(s)]}
+
+\section*{Declaration of generative AI and AI-assisted technologies in the writing process}
+\mk{[Declaration of generative AI use to be added by the author(s)]}
+
+\section*{Funding}
+\mk{[Funding statement to be added by the author(s)]}
+
+\section*{Acknowledgements}
+\mk{[Acknowledgements to be added by the author(s)]}
+
+\bibliographystyle{elsarticle-harv}
+\bibliography{refs}
+
+\clearpage
+\section*{Supplementary material}
+\setcounter{table}{0}
+\renewcommand{\thetable}{S\arabic{table}}
+\renewcommand{\theHtable}{S\arabic{table}}
+\inputtable{tables/tabS1_c2_inventory}
+
+\end{document}
+"""
+
+tex = (preamble + abstract_tex + "\n\\end{abstract}\n\n\\begin{keyword}\n" + keywords_tex +
+       "\n\\end{keyword}\n\n\\end{frontmatter}\n\n" + body + "\n" + backmatter)
+(OUT / "main.tex").write_text(tex, encoding="utf-8")
+
+# copy exhibits into the Overleaf project
+(OUT / "figures").mkdir(exist_ok=True); (OUT / "tables").mkdir(exist_ok=True)
+for f in FIGFILES.values():
+    shutil.copy2(PAPER / "figures" / f"{f}.pdf", OUT / "figures" / f"{f}.pdf")
+for f in list(TABFILES.values()) + ["tabS1_c2_inventory"]:
+    shutil.copy2(PAPER / "tables" / f"{f}.tex", OUT / "tables" / f"{f}.tex")
+
+report = {"markers": markers, "cites": cite_uses, "math": math_uses, "checklist": checklist,
+          "figs": sorted(placed_figs), "table_order": placed_tabs,
+          "abstract_words": len(abstract_plain.split())}
+if len(sys.argv) > 1:
+    Path(sys.argv[1]).write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
+print("figs", sorted(placed_figs), "table order", placed_tabs, "markers", len(markers), "cites", len(cite_uses),
+      "math", math_uses, "abstract words", report["abstract_words"])

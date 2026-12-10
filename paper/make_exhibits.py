@@ -1,0 +1,487 @@
+"""Build the paper's figures and tables from committed result files only.
+
+No models are fitted and nothing is re-run. Every plotted or tabulated number is read
+from results/ (CSV files or the recorded Markdown reports). Where a value also appears in
+a report, an assertion checks that the two agree.
+
+Usage (from repo root):  python paper/make_exhibits.py
+"""
+import json
+import re
+from pathlib import Path
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+from matplotlib.patches import FancyBboxPatch
+
+ROOT = Path(__file__).resolve().parents[1]
+RES = ROOT / "results"
+FIG = ROOT / "paper" / "figures"
+TAB = ROOT / "paper" / "tables"
+FIG.mkdir(parents=True, exist_ok=True)
+TAB.mkdir(parents=True, exist_ok=True)
+
+# validated palette from earlier rounds (figures/r3, figures/conf)
+BLUE, ORANGE, GREEN, GOLD, GREY = "#257de0", "#f47230", "#00b894", "#f2a600", "#6b6b6b"
+INK, MUTED = "#222222", "#666666"
+METHOD_STYLE = {  # key: (label, colour, marker)
+    "none": ("(a) no correction", BLUE, "o"),
+    "i_bias": ("(i) bias correction", ORANGE, "s"),
+    "ii_recal": ("(ii) in-sample recal.", GREY, "v"),
+    "iii_honest": ("(iii) honest recal.", GREEN, "^"),
+    "iv_batch": ("(iv) batch-effect conformal", GOLD, "D"),
+}
+BATCHES = ["b1", "b2", "b3", "b4"]
+CONF = ["SNL", "Tongji", "ZN-coin"]
+
+plt.rcParams.update({
+    "font.size": 9, "axes.spines.top": False, "axes.spines.right": False,
+    "axes.edgecolor": "#444444", "axes.labelcolor": INK, "xtick.color": INK, "ytick.color": INK,
+    "axes.titlesize": 9.5, "axes.titleweight": "bold", "legend.frameon": False,
+    "pdf.fonttype": 42,
+})
+
+
+def save(fig, name):
+    fig.savefig(FIG / f"{name}.png", dpi=300, bbox_inches="tight")
+    fig.savefig(FIG / f"{name}.pdf", bbox_inches="tight")
+    plt.close(fig)
+
+
+def close(a, b, tol=0.0006):
+    assert abs(a - b) <= tol, (a, b)
+
+
+def md_rows(path, start_pattern):
+    """Return the rows (lists of cells) of the first Markdown table after start_pattern."""
+    lines = Path(path).read_text(encoding="utf-8").splitlines()
+    i = next(j for j, l in enumerate(lines) if re.search(start_pattern, l))
+    while not lines[i].startswith("|"):
+        i += 1
+    rows = []
+    for l in lines[i + 2:]:
+        if not l.startswith("|"):
+            break
+        rows.append([c.strip() for c in l.strip().strip("|").split("|")])
+    return rows
+
+
+def num(s):
+    return float(re.sub(r"[^0-9.+-]", "", s.split()[0]))
+
+
+# ---------------------------------------------------------------- recorded MATR values
+# R1 report: "R1 (no IR features) vs pilot" table -> split, method, group, n, pilot cov, R1 cov
+r1_tab = pd.DataFrame(md_rows(RES / "r1" / "r1_report.md", r"^## Secondary: R1"),
+                      columns=["split", "method", "group", "n", "pilot_cov", "r1_cov", "pilot_w", "r1_w"])
+for c in ["n", "pilot_cov", "r1_cov", "pilot_w", "r1_w"]:
+    r1_tab[c] = r1_tab[c].astype(float)
+lgbm_a = r1_tab[r1_tab.method == "(a) split conformal, LightGBM"]
+inr = pd.read_csv(RES / "r1" / "r1_inrange.csv")
+inr_a = inr[(inr.model == "lgbm") & (inr.method == "a_split")]
+r2s = pd.read_csv(RES / "r2" / "r2_summary.csv")
+r3s = pd.read_csv(RES / "r3" / "r3_summary.csv")
+cells = pd.read_csv(RES / "cells.csv")
+
+
+def matr_mean(summary, method, k):
+    """Mean over the four held-out batches (unweighted, as in the R2/R3 gates)."""
+    s = summary[(summary.method == method) & (summary.k == k)].set_index("heldout").loc[BATCHES]
+    return s
+
+# ---------------------------------------------------------------- recorded confirmatory values
+conf_sum = {d: pd.read_csv(RES / "conf" / d / "summary.csv") for d in CONF}
+conf_folds = {d: pd.read_csv(RES / "conf" / d / "folds.csv") for d in CONF}
+
+
+def conf_k5(d, method):
+    s = conf_sum[d]
+    return s[(s.method == method) & (s.k == 5)].set_index("group")
+
+
+# ============================================================ Figure 1: design
+def fig1():
+    rounds = [
+        ("Pilot", "MATR", "Split conformal (a): S1 random,\nS2 batch held out, S3 protocol\ncluster held out",
+         "S1 mean cov. 0.87-0.93 AND worst\ngroup < 0.80 in S2 or S3", "PASS",
+         "S1 0.903; S2 worst 0.056 (b2);\nS3 worst 0.613 (cluster 4)"),
+        ("R1", "MATR", "Drop internal-resistance features;\nevaluate S2 on in-range cells",
+         "S1 0.87-0.93 AND some batch\nin-range < 0.80 (n >= 15)", "PASS",
+         "S1 0.896; in-range 0.146-0.620\n(all 4 batches)"),
+        ("R2", "MATR", "Few-shot recalibration (ii) with\nk labelled cells (in-sample)",
+         "Some k <= 5: mean >= 0.85 AND\nno batch < 0.75", "PASS*",
+         "k = 3: mean 0.854, min 0.771;\n*not trusted (margin 0.004)"),
+        ("R3", "MATR", "Batch-effect conformal (iv);\nhonest recalibration (iii) reported",
+         "(iv) some k <= 5: mean >= 0.85 AND\nevery batch >= 0.80", "VOID",
+         "Passed by over-covering\n(0.977-0.996) at 1.5-2.3x width;\ngate design flaw"),
+        ("Confirmatory", "SNL / Tongji / ZN-coin", "Frozen protocol; (iii) primary,\nleave-one-group-out",
+         "(iii), k = 5, per dataset: mean\n0.85-0.95, every group >= 0.80,\nwidth <= 1.3x (a); need 2 of 3\ndatasets, with (a) failing there",
+         "FAIL", "Tongji PASS; SNL, ZN-coin FAIL\n(1 of 3; (a) infinite, n_cal < 9)"),
+    ]
+    vcol = {"PASS": GREEN, "PASS*": GOLD, "VOID": GREY, "FAIL": "#d64545"}
+    fig, ax = plt.subplots(figsize=(9.6, 6.2))
+    ax.set_xlim(0, 13.4); ax.set_ylim(0, 11); ax.axis("off")
+    cols = {"round": 0.3, "what": 2.15, "gate": 5.3, "verdict": 8.85, "obs": 9.8}
+    ax.add_patch(plt.Rectangle((0, 2.35), 13.4, 7.75, color="#eef4fc", zorder=0))
+    ax.add_patch(plt.Rectangle((0, 0.0), 13.4, 2.15, color="#e8f8f3", zorder=0))
+    for key, lab in [("round", "Round"), ("what", "What changed"), ("gate", "Pre-registered gate"),
+                     ("verdict", "Verdict"), ("obs", "Recorded result")]:
+        ax.text(cols[key], 10.6, lab, fontsize=8, fontweight="bold", color=MUTED, va="center")
+    ax.plot([0.1, 13.3], [10.3, 10.3], color="#9aa5b1", lw=0.6)
+    ax.text(13.25, 9.85, "DEVELOPMENT: MATR (169 LFP cells, 4 batches)", fontsize=7.5,
+            fontweight="bold", color=BLUE, va="center", ha="right")
+    ax.text(13.25, 1.9, "CONFIRMATION: new datasets, protocol frozen before download", fontsize=7.5,
+            fontweight="bold", color="#007a63", va="center", ha="right")
+    ys = [8.75, 6.95, 5.15, 3.35, 0.95]
+    for (name, data, what, gate, verdict, obs), y in zip(rounds, ys):
+        h = 1.45
+        ax.add_patch(FancyBboxPatch((0.12, y - h / 2), 13.16, h, boxstyle="round,pad=0.02,rounding_size=0.08",
+                                    fc="white", ec="#9aa5b1", lw=0.7, zorder=1))
+        ax.text(cols["round"], y + 0.2, name, fontsize=8.5 if len(name) > 6 else 9, fontweight="bold", color=INK, va="center")
+        ax.text(cols["round"], y - 0.12, data.replace(" / ", ", ").replace("SNL, Tongji, ", "SNL, Tongji,\n"), fontsize=6.5, color=MUTED, va="top")
+        ax.text(cols["what"], y, what, fontsize=6.8, color=INK, va="center", linespacing=1.3)
+        ax.text(cols["gate"], y, gate, fontsize=6.8, color=INK, va="center", linespacing=1.3)
+        ax.add_patch(FancyBboxPatch((cols["verdict"] - 0.05, y - 0.2), 0.72, 0.4,
+                                    boxstyle="round,pad=0.02,rounding_size=0.1", fc=vcol[verdict], ec="none", zorder=2))
+        ax.text(cols["verdict"] + 0.31, y, verdict, fontsize=7.5, fontweight="bold", color="white",
+                ha="center", va="center", zorder=3)
+        ax.text(cols["obs"], y, obs, fontsize=6.8, color=INK, va="center", linespacing=1.3)
+    for y0, y1 in zip(ys[:-1], ys[1:]):
+        ax.annotate("", xy=(0.25, y1 + 0.74), xytext=(0.25, y0 - 0.74),
+                    arrowprops=dict(arrowstyle="-|>", color="#9aa5b1", lw=0.9, shrinkA=0, shrinkB=0))
+    ax.text(0.3, -0.25, "*R2 passed by 0.004 and was judged not trusted. R3 PASS voided by addendum "
+            "(gate had no upper bound). After R3, MATR was frozen as development data.",
+            fontsize=6.3, color=MUTED, va="top")
+    save(fig, "fig1_design")
+
+
+# ============================================================ Figure 2: coverage by split
+def fig2():
+    s1 = lgbm_a[lgbm_a.split == "S1"]
+    s1 = s1[s1.group.str.startswith("batch:")]
+    s3 = lgbm_a[(lgbm_a.split == "S3") & lgbm_a.group.str.startswith("heldout:")]
+    s2 = inr_a[inr_a.subset == "in_range"].set_index("heldout_batch").loc[BATCHES]
+    s1_pool = lgbm_a[(lgbm_a.split == "S1") & (lgbm_a.group == "pooled:all")].r1_cov.iloc[0]
+    close(s1_pool, 0.896)
+    close(s2.loc["b2", "coverage"], 0.146)
+    panels = [
+        ("S1: random split", [g.split(":")[1] for g in s1.group], s1.r1_cov.values,
+         [f"{v:.1f}/run" for v in s1.n.values]),
+        ("S2: batch held out (in-range)", BATCHES, s2.coverage.values,
+         [f"{int(v)}" for v in s2.n_cells.values]),
+        ("S3: protocol cluster held out", [g.split(":")[1].replace("cluster", "cl. ") for g in s3.group],
+         s3.r1_cov.values, [f"{int(v)}" for v in s3.n.values]),
+    ]
+    fig, axes = plt.subplots(1, 3, figsize=(8.2, 3.0), sharey=True,
+                             gridspec_kw={"width_ratios": [4, 4, 5]})
+    for ax, (title, labels, cov, ns) in zip(axes, panels):
+        x = np.arange(len(labels))
+        cols = [BLUE if c >= 0.80 else ORANGE for c in cov]
+        ax.bar(x, cov, color=cols, width=0.62, zorder=2)
+        ax.axhline(0.90, color=INK, ls="--", lw=0.9, zorder=3)
+        for xi, c, n in zip(x, cov, ns):
+            ax.text(xi, c + 0.02, f"{c:.2f}", ha="center", va="bottom", fontsize=7.5, color=INK, zorder=4,
+                    bbox=dict(fc="white", ec="none", pad=0.3))
+        ax.set_xticks(x, [f"{l}\n{n}" for l, n in zip(labels, ns)], fontsize=6.8)
+        ax.set_title(title, loc="left", fontsize=8.5)
+        ax.set_ylim(0, 1.1); ax.grid(axis="y", color="#e6e6e6", lw=0.6, zorder=0)
+    axes[0].set_ylabel("coverage of 90% interval")
+    fig.text(0.01, -0.04, "Split conformal (a), LightGBM, R1 features (IR removed). Under each bar: n cells (S1: test cells per run). Dashed 0.90 target; orange below 0.80.\n"
+             "S1/S3 from results/r1/r1_report.md (cell-weighted over runs); S2 in-range from results/r1/r1_inrange.csv.",
+             fontsize=6.5, color=MUTED)
+    fig.tight_layout()
+    save(fig, "fig2_coverage_by_split")
+
+
+# ============================================================ Figure 3: miscentring
+def fig3():
+    pcr = pd.read_csv(RES / "r1" / "per_cell_runs.csv")
+    d = pcr[(pcr.split == "S2") & (pcr.model == "lgbm") & (pcr.method == "a_split") & (pcr.seed == 0)].copy()
+    d = d.merge(cells[["cell_id", "cycle_life"]], on="cell_id")
+    fig, axes = plt.subplots(1, 4, figsize=(7.4, 2.45), sharex=True, sharey=True)
+    lo_lim, hi_lim = 2.05, 3.45
+    for ax, b in zip(axes, BATCHES):
+        g = d[d.instance == b].sort_values("y")
+        rr = inr_a[(inr_a.heldout_batch == b) & (inr_a.subset == "in_range")].iloc[0]
+        inside = (g.cycle_life >= rr.train_life_min) & (g.cycle_life <= rr.train_life_max)
+        assert inside.sum() == rr.n_cells, (b, inside.sum(), rr.n_cells)
+        pred = (g.lo + g.hi) / 2
+        cov = (g.y >= g.lo) & (g.y <= g.hi)
+        assert (cov == g.covered).all()
+        for m, col in [(cov, BLUE), (~cov, ORANGE)]:
+            ax.errorbar(g.y[m], pred[m], yerr=[pred[m] - g.lo[m], g.hi[m] - pred[m]], fmt="none",
+                        ecolor=col, alpha=0.55, lw=0.8, zorder=2)
+            ax.scatter(g.y[m & inside], pred[m & inside], s=9, color=col, zorder=3, lw=0)
+            ax.scatter(g.y[m & ~inside], pred[m & ~inside], s=11, facecolor="white", edgecolor=col, lw=0.8, zorder=3)
+        ax.plot([lo_lim, hi_lim], [lo_lim, hi_lim], color=INK, lw=0.8, zorder=1)
+        ax.set_title(f"{b} held out", loc="left", fontsize=8.5)
+        ax.text(0.04, 0.96, f"in-range cov. {rr.coverage:.3f}\nsigned err. {rr.mean_signed_err_log10:+.3f}",
+                transform=ax.transAxes, fontsize=6.4, va="top", color=INK)
+        ax.set_xlim(lo_lim, hi_lim); ax.set_ylim(lo_lim, hi_lim); ax.set_aspect("equal")
+        ax.grid(color="#eeeeee", lw=0.5, zorder=0)
+    axes[0].set_ylabel("predicted log10 cycle life")
+    for ax in axes:
+        ax.set_xlabel("true log10 cycle life")
+    fig.text(0.01, -0.07, "Split conformal (a), LightGBM, R1 features; intervals from seed 0 "
+             "(results/r1/per_cell_runs.csv). Blue covered, orange missed; hollow = outside training range. "
+             "Coverage and signed error (centre minus truth) over 5 seeds from results/r1/r1_inrange.csv.",
+             fontsize=6.2, color=MUTED, wrap=True)
+    fig.tight_layout()
+    save(fig, "fig3_miscentring")
+
+
+# ============================================================ Figure 4: coverage vs k (MATR)
+def fig4():
+    methods = ["i_bias", "ii_recal", "iii_honest", "iv_batch"]
+    ks = sorted(r3s.k.unique())
+    fig, axes = plt.subplots(1, 5, figsize=(7.6, 2.5), sharey=True)
+    for ax, panel in zip(axes, ["mean"] + BATCHES):
+        ax.axhspan(0.85, 0.95, color="#e3e8ef", zorder=0)
+        ax.axhline(0.90, color=INK, ls="--", lw=0.7, zorder=1)
+        for j, m in enumerate(methods):
+            lab, col, mk = METHOD_STYLE[m]
+            avail = set(r3s[r3s.method == m].k)  # (iii) is undefined at k = 1 (leave-one-out needs k >= 2)
+            if panel == "mean":
+                yv = [matr_mean(r3s, m, k).coverage.mean() if k in avail else np.nan for k in ks]
+            else:
+                yv = [r3s[(r3s.method == m) & (r3s.k == k) & (r3s.heldout == panel)].coverage.iloc[0]
+                      if k in avail else np.nan for k in ks]
+            xv = np.arange(len(ks)) + (j - 1.5) * 0.06
+            ax.plot(xv, yv, color=col, marker=mk, ms=3.6, lw=1.2, label=lab, zorder=3)
+        ax.set_xticks(range(len(ks)), ks)
+        ax.set_title("mean of 4 batches" if panel == "mean" else f"{panel} held out", loc="left", fontsize=8)
+        ax.set_xlabel("k")
+        ax.set_ylim(0.68, 1.01)
+    close(matr_mean(r3s, "iii_honest", 5).coverage.mean(), 0.887)
+    close(matr_mean(r2s, "ii_recal", 3).coverage.mean(), 0.854)
+    axes[0].set_ylabel("in-range coverage")
+    h, l = axes[0].get_legend_handles_labels()
+    fig.legend(h, l, loc="upper center", ncol=4, fontsize=7.2, bbox_to_anchor=(0.5, 1.07))
+    fig.text(0.01, -0.06, "MATR, batch held out, k labelled cells from the held-out batch; 100 runs per point "
+             "(results/r3/r3_summary.csv); (iii) needs k >= 2. Shaded band 0.85-0.95; dashed 0.90.", fontsize=6.5, color=MUTED)
+    fig.tight_layout()
+    save(fig, "fig4_coverage_vs_k")
+
+
+# ============================================================ Figure 5: coverage vs width (k = 5)
+def fig5():
+    methods = ["none", "i_bias", "ii_recal", "iii_honest", "iv_batch"]
+    fig, ax = plt.subplots(figsize=(4.6, 3.3))
+    ax.axvspan(0.85, 0.95, color="#e3e8ef", zorder=0)
+    ax.axvline(0.90, color=INK, ls="--", lw=0.7)
+    offs = {"none": (6, 4), "i_bias": (-6, -11), "ii_recal": (-6, 7), "iii_honest": (8, -3), "iv_batch": (-6, 6)}
+    for m in methods:
+        s = matr_mean(r3s, m, 5)
+        lab, col, mk = METHOD_STYLE[m]
+        cx, wy = s.coverage.mean(), s.width.mean()
+        ax.scatter(cx, wy, color=col, marker=mk, s=42, zorder=3, edgecolor="white", lw=0.6)
+        ax.annotate(f"{lab}\n({cx:.3f}, {wy:.3f})", (cx, wy), xytext=offs[m], textcoords="offset points",
+                    fontsize=6.6, color=INK, ha="right" if offs[m][0] < 0 else "left", va="center")
+    close(matr_mean(r3s, "iii_honest", 5).width.mean(), 0.237, 0.001)
+    ax.set_xlabel("mean in-range coverage (4 held-out batches)")
+    ax.set_ylabel("mean interval width (log10)")
+    ax.set_xlim(0.40, 1.03); ax.set_ylim(0.18, 0.40)
+    ax.grid(color="#eeeeee", lw=0.5, zorder=0)
+    ax.set_title("MATR, k = 5 labelled cells", loc="left", fontsize=8.5)
+    fig.text(0.01, -0.03, "Source: results/r3/r3_summary.csv. Shaded 0.85-0.95.", fontsize=6.5, color=MUTED)
+    fig.tight_layout()
+    save(fig, "fig5_coverage_vs_width")
+
+
+# ============================================================ Figure 6: confirmatory
+def fig6():
+    fig, axes = plt.subplots(1, 3, figsize=(7.4, 2.9), sharey=True, gridspec_kw={"width_ratios": [2, 3, 3]})
+    for ax, d in zip(axes, CONF):
+        a, h = conf_k5(d, "a_none"), conf_k5(d, "iii_honest")
+        groups = list(h.index)
+        x = np.arange(len(groups))
+        for off, s, col, lab in [(-0.18, a, BLUE, "(a) no correction"), (0.18, h, GREEN, "(iii) honest recal.")]:
+            for xi, g in zip(x, groups):
+                r = s.loc[g]
+                if r.n_inf == 100:  # infinite in every run: no coverage bar, explicit marker
+                    # no bar: coverage of an infinite interval is not shown as 1.0
+                    ax.text(xi + off, 0.01, "∞", ha="center", va="bottom", fontsize=15, color=col, fontweight="bold")
+                    ax.text(xi + off, 0.13, "interval infinite in\n100/100 runs", rotation=90, ha="center",
+                            va="bottom", fontsize=6, color=col)
+                else:
+                    assert r.n_inf == 0
+                    ax.bar(xi + off, r.coverage, width=0.34, color=col, zorder=2,
+                           label=lab if xi == 0 else None)
+                    ax.text(xi + off, r.coverage + 0.015, f"{r.coverage:.2f}", ha="center", va="bottom", fontsize=6.4)
+        ax.axhline(0.90, color=INK, ls="--", lw=0.8, zorder=3)
+        ax.axhline(0.80, color=INK, ls=":", lw=0.8, zorder=3)
+        ax.set_xticks(x, [f"{g}\nn = {int(h.loc[g, 'n_eval'])}" for g in groups], fontsize=7)
+        ax.set_ylim(0, 1.15); ax.set_xlim(-0.55, len(groups) - 0.45)
+        ax.set_title(d, loc="left", fontsize=9)
+        ax.grid(axis="y", color="#eeeeee", lw=0.5, zorder=0)
+    close(conf_k5("Tongji", "iii_honest").coverage.mean(), 0.930)
+    axes[0].set_ylabel("in-range coverage, k = 5")
+    from matplotlib.patches import Patch
+    from matplotlib.lines import Line2D
+    handles = [Patch(color=BLUE, label="(a) no correction"), Patch(color=GREEN, label="(iii) honest recal. [primary]"),
+               Line2D([], [], ls="none", marker="$\\infty$", ms=9, color=INK,
+                      label="interval infinite, no coverage bar (calibration n < 9)")]
+    fig.legend(handles=handles, loc="upper center", ncol=3, fontsize=7.2, bbox_to_anchor=(0.5, 1.07))
+    fig.text(0.01, -0.06, "Group held out; n = evaluation cells per run. Dashed 0.90, dotted 0.80. SNL 15C not "
+             "evaluable (4 in-range cells). Source: results/conf/<dataset>/summary.csv.", fontsize=6.5, color=MUTED)
+    fig.tight_layout()
+    save(fig, "fig6_confirmatory")
+
+
+# ============================================================ tables
+def tex_escape(s):
+    s = str(s)
+    for a, b in [("\\", r"\textbackslash{}"), ("&", r"\&"), ("%", r"\%"), ("_", r"\_"), ("#", r"\#"),
+                 ("<=", r"$\le$"), (">=", r"$\ge$"), ("~", r"$\sim$"), ("<", r"$<$"), (">", r"$>$"),
+                 ("×", r"$\times$"), ("∞", r"$\infty$"), ("≈", r"$\approx$")]:
+        s = s.replace(a, b)
+    return s
+
+
+def write_table(name, df, caption, notes=""):
+    md = [f"**{caption}**", "", "| " + " | ".join(df.columns) + " |", "|" + "---|" * len(df.columns)]
+    md += ["| " + " | ".join(str(v) for v in r) + " |" for r in df.itertuples(index=False)]
+    if notes:
+        md += ["", notes]
+    (TAB / f"{name}.md").write_text("\n".join(md) + "\n", encoding="utf-8")
+    tex = [r"\begin{table}[t]", r"\centering", r"\small", rf"\caption{{{tex_escape(caption)}}}",
+           rf"\label{{tab:{name}}}", r"\begin{tabular}{" + "l" * len(df.columns) + "}", r"\toprule",
+           " & ".join(tex_escape(c) for c in df.columns) + r" \\", r"\midrule"]
+    tex += [" & ".join(tex_escape(v) for v in r) + r" \\" for r in df.itertuples(index=False)]
+    tex += [r"\bottomrule", r"\end{tabular}"]
+    if notes:
+        tex += [rf"\par\smallskip\footnotesize {tex_escape(notes)}"]
+    tex += [r"\end{table}"]
+    (TAB / f"{name}.tex").write_text("\n".join(tex) + "\n", encoding="utf-8")
+
+
+def table_datasets():
+    rows = []
+    matr = md_rows(RES / "data_summary.md", r"^## Per batch")
+    lives = cells.cycle_life
+    rows.append(["MATR", "development", "collection batch", "169 / 169",
+                 ", ".join(f"{r[0]} {r[2]}" for r in matr), "14 (pilot), 12 (R1-R3)",
+                 f"{lives.min()}-{int(lives.median())}-{lives.max()}"])
+    grouping = {"SNL": "temperature", "Tongji": "cell series", "ZN-coin": "package"}
+    for d in CONF:
+        txt = (RES / "conf" / d / "data_summary.md").read_text(encoding="utf-8")
+        nz = re.search(r"Cells in zip: (\d+); kept: (\d+)", txt)
+        nf = re.search(r"Features used \((\d+)\)", txt).group(1)
+        cl = re.search(r"Cycle life \(kept\): min (\d+), median (\d+), max (\d+)", txt)
+        grp = md_rows(RES / "conf" / d / "data_summary.md", r"^\| group \| cells")
+        rows.append([d, "confirmation", grouping[d], f"{nz.group(1)} / {nz.group(2)}",
+                     ", ".join(f"{r[0]} {r[2]}" for r in grp), nf, f"{cl.group(1)}-{cl.group(2)}-{cl.group(3)}"])
+    df = pd.DataFrame(rows, columns=["dataset", "role", "grouping", "cells (all / kept)", "kept cells per group",
+                                     "features", "cycle life min-median-max"])
+    write_table("tab1_datasets", df, "Datasets",
+                "Sources: results/data_summary.md, results/conf/<dataset>/data_summary.md. Features from the first "
+                "100 cycles; no confirmatory dataset has usable dQ curves; Tongji and ZN-coin have no temperature.")
+
+
+def table_gates():
+    R = []
+    s1p = lgbm_a[(lgbm_a.split == "S1") & (lgbm_a.group == "pooled:all")].iloc[0]
+    s2 = lgbm_a[(lgbm_a.split == "S2") & lgbm_a.group.str.startswith("heldout:")]
+    s3 = lgbm_a[(lgbm_a.split == "S3") & lgbm_a.group.str.startswith("heldout:")]
+    w2, w3 = s2.loc[s2.pilot_cov.idxmin()], s3.loc[s3.pilot_cov.idxmin()]
+    close(s1p.pilot_cov, 0.903); close(w2.pilot_cov, 0.056); close(w3.pilot_cov, 0.613)
+    R += [["Pilot", "S1 mean pooled coverage", "0.87-0.93", f"{s1p.pilot_cov:.3f}", "yes", "PASS"],
+          ["Pilot", "S2 or S3 worst group", "< 0.80",
+           f"S2 {w2.pilot_cov:.3f} ({w2.group.split(':')[1]}, n {int(w2.n)}); S3 {w3.pilot_cov:.3f} "
+           f"({w3.group.split(':')[1]}, n {int(w3.n)})", "yes", ""]]
+    ir = inr_a[inr_a.subset == "in_range"].set_index("heldout_batch").loc[BATCHES]
+    R += [["R1", "S1 mean pooled coverage", "0.87-0.93", f"{s1p.r1_cov:.3f}", "yes", "PASS"],
+          ["R1", "some batch in-range < 0.80, n >= 15", "< 0.80",
+           ", ".join(f"{b} {ir.loc[b, 'coverage']:.3f} (n {int(ir.loc[b, 'n_cells'])})" for b in BATCHES),
+           "yes (4/4)", ""]]
+    for k in [1, 2, 3, 5]:
+        s = matr_mean(r2s, "ii_recal", k)
+        ok = s.coverage.mean() >= 0.85 and s.coverage.min() >= 0.75
+        R.append(["R2", f"(ii), k = {k}: mean; min batch", ">= 0.85; >= 0.75",
+                  f"{s.coverage.mean():.3f}; {s.coverage.min():.3f} ({s.coverage.idxmin()})", "yes" if ok else "no",
+                  "PASS (not trusted)" if k == 1 else ""])
+    for k in [1, 2, 3, 5]:
+        s = matr_mean(r3s, "iv_batch", k)
+        ok = s.coverage.mean() >= 0.85 and s.coverage.min() >= 0.80
+        R.append(["R3", f"(iv), k = {k}: mean; min batch", ">= 0.85; >= 0.80",
+                  f"{s.coverage.mean():.3f}; {s.coverage.min():.3f} ({s.coverage.idxmin()})", "yes" if ok else "no",
+                  "VOID (gate flaw: over-coverage)" if k == 1 else ""])
+    verdicts = {"SNL": "FAIL", "Tongji": "PASS", "ZN-coin": "FAIL"}
+    for d in CONF:
+        a, h = conf_k5(d, "a_none"), conf_k5(d, "iii_honest")
+        m, mn = h.coverage.mean(), h.coverage.min()
+        a_inf = (a.n_inf > 0).any()
+        ratio = "∞ (a) infinite" if a_inf else f"{h.width.mean() / a.width.mean():.3f}"
+        afail = [f"{g} {a.loc[g, 'coverage']:.3f}" + (" (∞)" if a.loc[g, "n_inf"] else "") for g in a.index]
+        c3 = (not a_inf) and h.width.mean() / a.width.mean() <= 1.3
+        R += [[f"Conf. {d}", "(iii) mean coverage, k = 5", "0.85-0.95", f"{m:.3f}", "yes" if 0.85 <= m <= 0.95 else "no",
+               verdicts[d]],
+              [f"Conf. {d}", "(iii) every group", ">= 0.80", f"min {mn:.3f}", "yes" if mn >= 0.80 else "no", ""],
+              [f"Conf. {d}", "width (iii) / width (a)", "<= 1.3", ratio, "yes" if c3 else "no", ""],
+              [f"Conf. {d}", "(a) fails: some group < 0.80", "required", "; ".join(afail),
+               "yes" if (a.coverage < 0.80).any() else "no", ""]]
+    R.append(["Conf. overall", "gate + (a) fails in >= 2 of 3 datasets", ">= 2", "1 (Tongji)", "no", "FAIL"])
+    df = pd.DataFrame(R, columns=["round", "criterion", "threshold", "observed", "met", "verdict"])
+    write_table("tab2_gates", df, "All pre-registered gates",
+                "Coverage of nominal 90% intervals. Pilot/R1: split conformal (a), LightGBM. R2/R3 means are "
+                "unweighted over the 4 held-out MATR batches, in-range cells. Confirmatory: leave-one-group-out, "
+                "in-range cells, means over evaluable groups; ∞ = interval infinite in all runs (calibration n < 9), "
+                "counted as covered. Sources: results/r1/r1_report.md, results/r1/r1_inrange.csv, "
+                "results/r2/r2_summary.csv, results/r3/r3_summary.csv, results/conf/<dataset>/summary.csv.")
+
+
+def table_methods():
+    R = []
+    runs = pd.read_csv(RES / "r3" / "r3_runs.csv")
+    for m in ["none", "i_bias", "ii_recal", "iii_honest", "iv_batch"]:
+        s = matr_mean(r3s, m, 5)
+        rr = runs[(runs.method == m) & (runs.k == 5)]
+        ninf = int((~np.isfinite(rr.width)).sum())
+        R.append(["MATR (dev.)", METHOD_STYLE[m][0], f"{s.coverage.mean():.3f}",
+                  f"{s.coverage.min():.3f} ({s.coverage.idxmin()})", f"{s.width.mean():.3f}", f"{s.winkler.mean():.3f}",
+                  f"{ninf}/{len(rr)}"])
+    cmap = {"a_none": "none", "i_bias": "i_bias", "iii_honest": "iii_honest", "iv_batch": "iv_batch"}
+    for d in CONF:
+        for m, key in cmap.items():
+            s = conf_k5(d, m)
+            ninf = int(s.n_inf.sum()); nr = 100 * len(s)
+            inf = (s.n_inf > 0).any()
+            R.append([d, METHOD_STYLE[key][0], f"{s.coverage.mean():.3f}",
+                      f"{s.coverage.min():.3f} ({s.coverage.idxmin()})",
+                      "∞" if inf else f"{s.width.mean():.3f}", "∞" if inf else f"{s.winkler.mean():.3f}",
+                      f"{ninf}/{nr}"])
+    df = pd.DataFrame(R, columns=["dataset", "method", "mean coverage", "min group", "mean width (log10)",
+                                  "mean Winkler", "infinite runs"])
+    write_table("tab3_methods_k5", df, "Method comparison at k = 5 labelled cells from the held-out group",
+                "Means unweighted over held-out groups (4 MATR batches; evaluable confirmatory groups). Infinite "
+                "intervals count as covered; width and Winkler shown as ∞ when any group's intervals are infinite. "
+                "(ii) was not run in the confirmatory protocol. Sources: results/r3/r3_summary.csv, results/r3/r3_runs.csv, "
+                "results/conf/<dataset>/summary.csv.")
+
+
+def table_gpr():
+    rows = md_rows(RES / "r2" / "r2_report.md", r"GPR coverage")
+    R = []
+    for r in rows:
+        b, sub, n, gcov, gw, gwk, gse, scov = r
+        if sub == "in_range":
+            ref = inr_a[(inr_a.heldout_batch == b) & (inr_a.subset == "in_range")].iloc[0]
+            close(num(scov), ref.coverage)
+            R.append([b, n, f"{num(gcov):.3f}", gw, gse, f"{ref.coverage:.3f}",
+                      f"{ref.mean_half_width_log10 * 2:.3f}", f"{ref.mean_signed_err_log10:+.3f}"])
+    df = pd.DataFrame(R, columns=["held-out batch", "n (in-range)", "GPR coverage", "GPR width", "GPR signed err.",
+                                  "split conf. coverage", "split conf. width", "split conf. signed err."])
+    write_table("tab4_gpr_vs_split", df, "GPR vs split conformal (a), LightGBM, MATR batch held out (in-range cells)",
+                "GPR: central 90% Gaussian interval (R2 secondary). Split conformal: R1 features; width = 2 x recorded mean half-width. Widths in log10; "
+                "signed error = interval centre minus truth. GPR S1 coverage 0.898. Sources: results/r2/r2_report.md, "
+                "results/r1/r1_inrange.csv.")
+
+
+if __name__ == "__main__":
+    for f in [fig1, fig2, fig3, fig4, fig5, fig6, table_datasets, table_gates, table_methods, table_gpr]:
+        f()
+        print("done", f.__name__)

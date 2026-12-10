@@ -1,0 +1,17 @@
+{
+ "features": [
+  "Q2",
+  "Q10",
+  "Q100",
+  "Qmax_minus_Q2",
+  "slope_91_100",
+  "intercept_91_100",
+  "chg_time_2_6",
+  "T_max",
+  "T_mean",
+  "T_min"
+ ],
+ "notes": [
+  "dQ features dropped: Qdlin usable in 0/48 kept cells (< 90%)"
+ ]
+}

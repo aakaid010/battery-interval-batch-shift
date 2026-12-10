@@ -1,0 +1,4 @@
+group,n_group,n_train,train_life_min,train_life_max,n_pool,n_out_of_range,source_groups
+15C,8,40,153,3771,4,4,"25C,35C"
+25C,24,24,138,3771,24,0,"15C,35C"
+35C,16,32,138,3121,13,3,"15C,25C"

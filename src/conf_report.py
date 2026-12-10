@@ -169,9 +169,10 @@ def main(root, figdir, *datasets):
     axes[0][0].set_ylim(0, 1.03)
     h, l = axes[0][0].get_legend_handles_labels()
     fig.legend(h, l, loc="lower center", ncol=4, frameon=False, fontsize=9, bbox_to_anchor=(0.5, -0.005))
-    fig.text(0.99, 0.005, "dashed 0.90 target, dotted 0.80 floor; bars = 10th-90th pct of 100 runs", ha="right",
-             fontsize=7.5, color="#555555")
-    fig.tight_layout(rect=(0, 0.05, 1, 1))
+    fig.text(0.01, 0.995, "Dashed 0.90 target, dotted 0.80 floor; bars = 10th-90th pct of 100 runs. "
+             "Coverage 1.0 with infinite intervals (no finite conformal quantile: calibration n < 9) is shown as 1.0; "
+             "see the report tables for counts.", ha="left", va="top", fontsize=8, color="#555555")
+    fig.tight_layout(rect=(0, 0.05, 1, 0.975))
     fig.savefig(os.path.join(figdir, "coverage_vs_k.png"), dpi=150)
     print("figure written")
 

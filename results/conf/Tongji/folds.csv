@@ -1,0 +1,4 @@
+group,n_group,n_train,train_life_min,train_life_max,n_pool,n_out_of_range,source_groups
+Tongji1,47,45,194,546,29,18,"Tongji2,Tongji3"
+Tongji2,36,56,118,474,35,1,"Tongji1,Tongji3"
+Tongji3,9,83,118,546,9,0,"Tongji1,Tongji2"

@@ -1,0 +1,4 @@
+group,n_group,n_train,train_life_min,train_life_max,n_pool,n_out_of_range,source_groups
+package1,73,22,106,742,50,23,"package2,package3"
+package2,12,83,102,1460,12,0,"package1,package3"
+package3,10,85,102,1460,10,0,"package1,package2"

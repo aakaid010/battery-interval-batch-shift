@@ -18,6 +18,15 @@ MATR, S2 batch held out, R1 features, in-range cells. (a), (i), (iii) were recom
 
 **Sensitivity of criterion 1 to the pre-registered infinite-interval rule (not part of the verdict).** The rule (finite intervals only, for criterion 1) was added in the amendment to resolve how infinite intervals enter a worst-batch comparison; it is not in the original request. With ordinary coverage (infinite intervals counted as covering), the worst-batch coverages are (iii) honest recal. 0.806, (v) weighted split conformal 0.913, (vi) refit 0.734, (vi-w) refit, weight 5 0.720, so criterion 1 would be NOT met and the claim would NOT hold. (v)'s coverage comes mostly from infinite intervals (88.2% of cells; every cell in b2).
 
+## Verdict under both readings
+
+| reading | criterion 1: worst-batch coverage used | (iii) | (v) | (vi) | (vi-w) | criterion 1 | criterion 2 | verdict |
+|---|---|---|---|---|---|---|---|---|
+| **(A) as committed in docs/amendment_r4.md (PRE-REGISTERED)** | finite intervals only; a method with no finite interval in some batch cannot exceed (iii) | 0.806 | none in b2 | 0.734 | 0.721 | met | met | **HOLDS** |
+| (B) (v) as a competitor on raw coverage (NOT pre-registered) | ordinary coverage, infinite intervals count as covering | 0.806 | 0.913 | 0.734 | 0.720 | NOT met | met | **DOES NOT HOLD** |
+
+Reading (A) is the pre-registered one: the rule was in `docs/amendment_r4.md` at commit db1bd8a (2026-12-10 23:28:03 +06:00), before `src/r4.py` was written (23:28:52) and before the first R4 result file (results/r4/parts/diag_SNL.csv, 23:29:01; first Part 1 file runs_b1.csv, 23:29:45); results were committed in 5024e16 (23:32:52). The rule was written by the analyst when drafting the amendment; it was not part of the request that specified the comparison. Criterion 2 is the same under both readings: (v)'s mean coverage (0.959) is outside [0.85, 0.95] either way.
+
 Secondary (not part of the verdict): with (i) and (iv) added to criterion 2 (R3 values), criterion 2 would be met; in band: (iii) honest recal., (i) bias correction.
 
 ## All methods at k = 5 (means over the four held-out batches)
@@ -61,6 +70,17 @@ Secondary (not part of the verdict): with (i) and (iv) added to criterion 2 (R3 
 | b2 | 1.000 | 5.71 (32) | 1.000 | inf | 0.102 | 1.000 | n/a | +0.148 |
 | b3 | 0.967 | 6.35 (32) | 0.760 | 0.114 | 0.111 | 0.960 | 0.833 | -0.100 |
 | b4 | 0.985 | 5.60 (31) | 0.938 | 0.080 | 0.111 | 0.964 | 0.429 | +0.091 |
+
+## (v) separability of each held-out batch (post-hoc diagnostic, NOT pre-registered; added 2026-12-11)
+
+Same classifier as (v) (standardised features, logistic regression, max_iter 1000; class 1 = all cells of the held-out batch, class 0 = all source cells), scored out of fold: 5-fold stratified CV, scaler fit within folds, shuffle seeds 0-4 (mean, min-max). ESS = Kish effective sample size of the calibration weights, per seed (mean, min-max over 5 seeds). Source: results/r4/r4_v_separability.csv (src/r4_v_separability.py).
+
+| held-out batch | cells (target / source) | share of infinite (v) intervals | CV AUC mean (min-max) | in-sample AUC | ESS mean (min-max) | n_cal |
+|---|---|---|---|---|---|---|
+| b1 | 41 / 128 | 0.831 | 0.920 (0.900-0.928) | 0.952 | 7.41 (6.35-8.87) | 32 |
+| b2 | 43 / 126 | 1.000 | 1.000 (1.000-1.000) | 1.000 | 5.71 (3.03-7.62) | 32 |
+| b3 | 40 / 129 | 0.760 | 0.940 (0.935-0.949) | 0.967 | 6.35 (1.96-10.78) | 32 |
+| b4 | 45 / 124 | 0.938 | 0.974 (0.973-0.976) | 0.985 | 5.60 (4.29-6.77) | 31 |
 
 ## Part 2: method (a) on the confirmation sets (diagnostic only, no gate)
 

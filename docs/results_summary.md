@@ -249,3 +249,23 @@ deviation 1.1e-16); the confirmatory (a) model re-run matches all 3,000 stored `
 * Reading: one-sided miscentring, as on MATR, is seen in Tongji1 (n = 29) and Tongji3 (n = 9, small). Tongji2 is
   nearly centred, ZN-coin package2 misses on both sides, and the infinite-baseline groups (SNL 25C/35C, package1)
   cannot be assessed by miss direction.
+
+### Verdict under both readings (R4; added 2026-12-11, no result changed)
+
+| reading | criterion 1: worst-batch coverage, (iii) / (v) / (vi) / (vi-w) | criterion 1 | criterion 2 | verdict |
+|---|---|---|---|---|
+| **(A) as committed in `docs/amendment_r4.md` (PRE-REGISTERED)**: finite intervals only | 0.806 / none finite in b2 / 0.734 / 0.721 | met | met | **HOLDS** |
+| (B) (v) as a competitor on raw coverage, infinite = covering (NOT pre-registered) | 0.806 / 0.913 / 0.734 / 0.720 | NOT met | met | **DOES NOT HOLD** |
+
+Reading (A) is the pre-registered one. The infinite-interval rule was in the amendment at commit db1bd8a
+(2026-12-10 23:28:03 +06:00), before `src/r4.py` existed (23:28:52) and before the first R4 result file
+(23:29:01); results were committed in 5024e16 (23:32:52). The rule was written by the analyst when drafting the
+amendment, not by the request that defined the comparison, so (A) should be read together with (B).
+
+Post-hoc separability check of (v) (not pre-registered; `results/r4/r4_v_separability.csv`): out-of-fold
+(5-fold CV, 5 shuffles) AUC for separating each held-out batch from the source batches is 0.920 (b1),
+1.000 (b2), 0.940 (b3), 0.974 (b4); the Kish effective sample size of the 31-32 calibration weights is
+5.6-7.4 on average (1.96-10.8 across seeds); the share of infinite (v) intervals is 0.831, 1.000, 0.760, 0.938.
+The batches are nearly separable on early-cycle features alone (b2 perfectly), which is why weighted split
+conformal degenerates to infinite intervals here: it is not a usable competitor at these sample sizes, but under
+reading (B) its uninformative coverage still beats (iii) on the worst-batch criterion.

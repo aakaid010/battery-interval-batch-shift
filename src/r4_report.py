@@ -100,7 +100,27 @@ def main(root):
           + f", so criterion 1 would be {'met' if all(res[m]['worst'] <= res['iii_honest']['worst'] for m in CMP) else 'NOT met'} "
           f"and the claim would {'hold' if all(res[m]['worst'] <= res['iii_honest']['worst'] for m in CMP) and crit2 else 'NOT hold'}. "
           f"(v)'s coverage comes mostly from infinite intervals ({agg('v_weighted', 0).n_inf.sum() / agg('v_weighted', 0).n_cells.sum():.1%} "
-          "of cells; every cell in b2).\n",
+          "of cells; every cell in b2).\n"]
+    # ---- Verdict under both readings (section added 2026-12-11 on request; no result changed)
+    rawc1 = all(not (res[m]["worst"] > res["iii_honest"]["worst"]) for m in CMP if m != "iii_honest")
+    holds_b = rawc1 and crit2
+    L += ["## Verdict under both readings\n",
+          "| reading | criterion 1: worst-batch coverage used | (iii) | (v) | (vi) | (vi-w) | criterion 1 | criterion 2 | verdict |",
+          "|---|---|---|---|---|---|---|---|---|",
+          "| **(A) as committed in docs/amendment_r4.md (PRE-REGISTERED)** | finite intervals only; a method with no "
+          "finite interval in some batch cannot exceed (iii) | "
+          + " | ".join(f3(c1[m]) if np.isfinite(c1[m]) else "none in b2" for m in CMP)
+          + f" | {'met' if crit1 else 'NOT met'} | {'met' if crit2 else 'NOT met'} | **{'HOLDS' if holds else 'DOES NOT HOLD'}** |",
+          "| (B) (v) as a competitor on raw coverage (NOT pre-registered) | ordinary coverage, infinite intervals "
+          "count as covering | " + " | ".join(f"{res[m]['worst']:.3f}" for m in CMP)
+          + f" | {'met' if rawc1 else 'NOT met'} | {'met' if crit2 else 'NOT met'} | **{'HOLDS' if holds_b else 'DOES NOT HOLD'}** |",
+          "",
+          "Reading (A) is the pre-registered one: the rule was in `docs/amendment_r4.md` at commit db1bd8a "
+          "(2026-12-10 23:28:03 +06:00), before `src/r4.py` was written (23:28:52) and before the first R4 result "
+          "file (results/r4/parts/diag_SNL.csv, 23:29:01; first Part 1 file runs_b1.csv, 23:29:45); results were "
+          "committed in 5024e16 (23:32:52). The rule was written by the analyst when drafting the amendment; it was "
+          "not part of the request that specified the comparison. Criterion 2 is the same under both readings: (v)'s "
+          f"mean coverage ({res['v_weighted']['cov']:.3f}) is outside [0.85, 0.95] either way.\n",
           f"Secondary (not part of the verdict): with (i) and (iv) added to criterion 2 (R3 values), "
           f"criterion 2 would be {'met' if crit2_ext else 'not met'}; in band: {', '.join(LAB[m] for m in band2)}.\n"]
 
@@ -133,6 +153,23 @@ def main(root):
                  f"{v.share_inf.mean():.3f} | {f3(v.q_v_median_finite.mean())} | {v.q_src.mean():.3f} | "
                  f"{sv.coverage[b]:.3f} | {f3(sv.coverage_finite_only[b]) if not np.isnan(sv.coverage_finite_only[b]) else 'n/a'} | "
                  f"{sv.signed_err[b]:+.3f} |")
+
+    sep_p = os.path.join(r4, "r4_v_separability.csv")
+    if os.path.exists(sep_p):
+        sep = pd.read_csv(sep_p)
+        L += ["\n## (v) separability of each held-out batch (post-hoc diagnostic, NOT pre-registered; added 2026-12-11)\n",
+              "Same classifier as (v) (standardised features, logistic regression, max_iter 1000; class 1 = all cells of the "
+              "held-out batch, class 0 = all source cells), scored out of fold: 5-fold stratified CV, scaler fit within "
+              "folds, shuffle seeds 0-4 (mean, min-max). ESS = Kish effective sample size of the calibration weights, "
+              "per seed (mean, min-max over 5 seeds). Source: results/r4/r4_v_separability.csv "
+              "(src/r4_v_separability.py).\n",
+              "| held-out batch | cells (target / source) | share of infinite (v) intervals | CV AUC mean (min-max) | "
+              "in-sample AUC | ESS mean (min-max) | n_cal |",
+              "|---|---|---|---|---|---|---|"]
+        for r in sep.itertuples():
+            L.append(f"| {r.heldout} | {r.n_target} / {r.n_source} | {r.share_infinite:.3f} | {r.auc_cv_mean:.3f} "
+                     f"({r.auc_cv_min:.3f}-{r.auc_cv_max:.3f}) | {r.auc_in_sample:.3f} | {r.ess_mean:.2f} "
+                     f"({r.ess_min:.2f}-{r.ess_max:.2f}) | {r.n_cal} |")
 
     # ---------------- Part 2
     cells = pd.concat([pd.read_csv(p) for p in sorted(glob.glob(os.path.join(parts, "diag_*.csv")))], ignore_index=True)

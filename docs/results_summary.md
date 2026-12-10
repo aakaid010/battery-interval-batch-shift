@@ -281,3 +281,55 @@ C2 as **not run**: nothing was downloaded or evaluated, and the rule was not cha
 Inventory and decision: `docs/protocol_confirmatory_c2.md`.
 
 **Headline (2026-12-11, final inventory; selection rule not relaxed by investigator decision):** Of 15 further BatteryLife datasets (v12, including Farasis), none has 3 natural groups of at least 20 cells; the maximum is 2 (MICH, 20/20; Farasis, 73/31, 121 GB), and SDU could not be assessed because its per-cell protocol assignment is not published.
+
+## 8. R5: post-hoc analyses, no gate (2026-12-11)
+Protocol `docs/amendment_r5.md` (committed in 025d3bc before any R5 code). R5 adds analyses only. No earlier method,
+result or verdict changes, and nothing was downloaded. Outputs are in `results/r5/` (`r5_report.md`, CSV files, two figures).
+
+**A. Coverage of (a) predicted from the offset.** Each held-out batch's mean offset is added to the source batches'
+centred calibration residuals, and predicted coverage is the share within ±q_src. The analysis reproduces the R1 intervals
+(MATR S2 in-range, 805 cell-runs) and the R4 Tongji diagnostic (365 cell-runs) to 4e-16.
+
+| batch / group | offset (y − ŷ) | predicted | observed of (a) |
+|---|---|---|---|
+| MATR b1 | +0.106 | 0.506 | 0.600 |
+| MATR b2 | −0.148 | 0.231 | 0.146 |
+| MATR b3 | +0.100 | 0.537 | 0.620 |
+| MATR b4 | −0.091 | 0.658 | 0.600 |
+| Tongji1 | −0.076 | 0.909 | 0.759 |
+| Tongji2 | +0.019 | 0.886 | 0.914 |
+| Tongji3 | +0.204 | 0.143 | 0.111 |
+
+* **MATR:** absolute difference 0.058–0.094 per batch (0.203 at most per seed); r = 0.90 over the 20 seed-runs.
+* **Tongji:** absolute difference 0.029–0.150 per group (0.310 at most per seed); r = 0.94.
+* **Reading:** the offset alone, applied to the within-batch error spread, accounts for most of the coverage loss of
+  (a). The prediction is within 0.10 for every MATR batch, Tongji2 and Tongji3.
+* **Tongji1 is the exception** (predicted 0.909, observed 0.759). Its source calibration set contains only 1–3
+  Tongji3 cells, and centring them on their own mean understates the spread.
+* **Caveat:** the offset is measured on the same cells whose coverage is observed. This is a decomposition, not an
+  out-of-sample prediction.
+
+**B. Power of a coverage test against group size.** Binomial model, 10,000 replicates per point, seed 20261211;
+exact binomial values agree.
+* A method with true coverage 0.90 is wrongly seen below 0.80 (false failure), and one with true coverage 0.75 is
+  wrongly seen at or above 0.85 (false pass).
+* Both rates first fall below 0.10 at **25** evaluation cells, and stay below 0.10 from **35** evaluation cells:
+  a group of 40 in-range cells at k = 5.
+* The minimum calibration set for a finite 90% quantile is **9** cells.
+* Where the actual groups sit:
+  * the MATR batches (32–40 evaluation cells) are near this threshold, with b1 at 34 (false pass 0.107);
+  * of the C1 groups, only ZN-coin package1 (45) is above it. Tongji2 (30), Tongji1 (24) and SNL 25C (19) are
+    below it, and the remaining groups (4–8) are far below;
+  * MICH (at most 15) is far below it.
+* The model ignores calibration-draw variation, so real error rates are higher and these thresholds are optimistic.
+
+**C. Farasis PC cells, b1 and b2: feasibility only; nothing downloaded or opened.**
+* **Size:** 79 per-cell pickles: PC-b1 57 files, 40.6 GB; PC-b2 22 files, 16.5 GB; **57.1 GB in total**. Four
+  MP/Driving files hold RPT data only.
+* **Disk:** 80.0 GB free on C:.
+* **Download time:** about 12 h at 1.32 MB/s, 19 h at 0.83 MB/s and 32 h at 0.50 MB/s (the speeds seen earlier).
+* **Cycles 1–100:** not established. Each file is a single pickle, which needs the whole file; a range-read plus
+  partial parse is untested.
+* **Labels:** the only label file that avoids the cell files (`Farasis_labels.json`, 9.8 kB) holds author
+  90%-SOH labels in equivalent full cycles, not this study's 80%-capacity cycle count.
+* **Status:** stopped as instructed; awaiting a decision.

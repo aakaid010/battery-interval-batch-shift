@@ -279,3 +279,5 @@ dataset**. MICH (formation 20/20) and Farasis (batch b1 73 / b2 31; 120.8 GB) ha
 20 cells. SDU's per-cell protocol assignment is not in BatteryLife metadata. The investigator chose to record
 C2 as **not run**: nothing was downloaded or evaluated, and the rule was not changed. C1 stands as reported.
 Inventory and decision: `docs/protocol_confirmatory_c2.md`.
+
+**Headline (2026-12-11, final inventory; selection rule not relaxed by investigator decision):** Of 15 further BatteryLife datasets (v12, including Farasis), none has 3 natural groups of at least 20 cells; the maximum is 2 (MICH, 20/20; Farasis, 73/31, 121 GB), and SDU could not be assessed because its per-cell protocol assignment is not published.

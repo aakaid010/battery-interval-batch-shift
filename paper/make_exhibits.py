@@ -168,12 +168,20 @@ def fig2():
     s1_pool = lgbm_a[(lgbm_a.split == "S1") & (lgbm_a.group == "pooled:all")].r1_cov.iloc[0]
     close(s1_pool, 0.896)
     close(s2.loc["b2", "coverage"], 0.146)
+    # S1 coverage of protocol cluster 4 (recorded per-cluster S1 tables, pilot and R1)
+    s1_cl4 = {}
+    for tag, path in [("pilot", RES / "gate_and_tables.md"), ("R1", RES / "r1" / "gate_and_tables.md")]:
+        row = [r for r in md_rows(path, r"^\| group type \| group \| model") if r[:4] == ["pcluster", "cluster4", "lgbm", "a_split"]]
+        s1_cl4[tag] = float(row[0][5])
+    close(s1_cl4["pilot"], 0.603)
+    s3_pilot_cl4 = s3[s3.group == "heldout:cluster4"].pilot_cov.iloc[0]
+    close(s3_pilot_cl4, 0.613)
     panels = [
         ("S1: random split", [g.split(":")[1] for g in s1.group], s1.r1_cov.values,
          [f"{v:.1f}/run" for v in s1.n.values]),
         ("S2: batch held out (in-range)", BATCHES, s2.coverage.values,
          [f"{int(v)}" for v in s2.n_cells.values]),
-        ("S3: protocol cluster held out", [g.split(":")[1].replace("cluster", "cl. ") for g in s3.group],
+        ("S3: protocol cluster held out", [g.split(":")[1].replace("cluster", "cl. ") + ("\u2020" if g == "heldout:cluster4" else "") for g in s3.group],
          s3.r1_cov.values, [f"{int(v)}" for v in s3.n.values]),
     ]
     fig, axes = plt.subplots(1, 3, figsize=(8.2, 3.0), sharey=True,
@@ -190,8 +198,12 @@ def fig2():
         ax.set_title(title, loc="left", fontsize=8.5)
         ax.set_ylim(0, 1.1); ax.grid(axis="y", color="#e6e6e6", lw=0.6, zorder=0)
     axes[0].set_ylabel("coverage of 90% interval")
-    fig.text(0.01, -0.04, "Split conformal (a), LightGBM, R1 features (IR removed). Under each bar: n cells (S1: test cells per run). Dashed 0.90 target; orange below 0.80.\n"
-             "S1/S3 from results/r1/r1_report.md (cell-weighted over runs); S2 in-range from results/r1/r1_inrange.csv.",
+    fig.text(0.01, -0.09, "Split conformal (a), LightGBM. All three panels, S3 included, use R1 features (IR removed); the pilot "
+             f"gate used pilot features (S3 cluster 4: {s3_pilot_cl4:.3f}). Under each bar: n cells (S1: test cells per run).\n"
+             f"Dashed 0.90 target; orange below 0.80. \u2020 Cluster 4 is under-covered also in S1 ({s1_cl4['pilot']:.3f} pilot; "
+             f"{s1_cl4['R1']:.3f} R1), so its S3 shortfall is not only a hold-out effect.\n"
+             "S1/S3 from results/r1/r1_report.md (cell-weighted over runs); S2 in-range from results/r1/r1_inrange.csv; "
+             "S1 cluster 4 from results/gate_and_tables.md and results/r1/gate_and_tables.md.",
              fontsize=6.5, color=MUTED)
     fig.tight_layout()
     save(fig, "fig2_coverage_by_split")
@@ -258,11 +270,14 @@ def fig4():
         ax.set_ylim(0.68, 1.01)
     close(matr_mean(r3s, "iii_honest", 5).coverage.mean(), 0.887)
     close(matr_mean(r2s, "ii_recal", 3).coverage.mean(), 0.854)
+    none_means = [matr_mean(r3s, "none", k).coverage.mean() for k in ks]
+    assert all(round(v, 2) == 0.49 for v in none_means), none_means
     axes[0].set_ylabel("in-range coverage")
     h, l = axes[0].get_legend_handles_labels()
     fig.legend(h, l, loc="upper center", ncol=4, fontsize=7.2, bbox_to_anchor=(0.5, 1.07))
     fig.text(0.01, -0.06, "MATR, batch held out, k labelled cells from the held-out batch; 100 runs per point "
-             "(results/r3/r3_summary.csv); (iii) needs k >= 2. Shaded band 0.85-0.95; dashed 0.90.", fontsize=6.5, color=MUTED)
+             "(results/r3/r3_summary.csv); (iii) needs k >= 2. Shaded band 0.85-0.95; dashed 0.90.\n"
+             "Uncorrected (a) mean coverage 0.49, off scale.", fontsize=6.5, color=MUTED)
     fig.tight_layout()
     save(fig, "fig4_coverage_vs_k")
 
@@ -309,8 +324,9 @@ def fig6():
                             va="bottom", fontsize=6, color=col)
                 else:
                     assert r.n_inf == 0
-                    ax.bar(xi + off, r.coverage, width=0.34, color=col, zorder=2,
-                           label=lab if xi == 0 else None)
+                    small = r.n_eval < 10
+                    ax.bar(xi + off, r.coverage, width=0.34, color=col, alpha=0.45 if small else 1.0,
+                           hatch="////" if small else None, edgecolor=col if small else "none", lw=0.6, zorder=2)
                     ax.text(xi + off, r.coverage + 0.015, f"{r.coverage:.2f}", ha="center", va="bottom", fontsize=6.4)
         ax.axhline(0.90, color=INK, ls="--", lw=0.8, zorder=3)
         ax.axhline(0.80, color=INK, ls=":", lw=0.8, zorder=3)
@@ -323,10 +339,12 @@ def fig6():
     from matplotlib.patches import Patch
     from matplotlib.lines import Line2D
     handles = [Patch(color=BLUE, label="(a) no correction"), Patch(color=GREEN, label="(iii) honest recal. [primary]"),
+               Patch(fc="#bbbbbb", ec=GREY, hatch="////", lw=0.6, label="n < 10 evaluation cells"),
                Line2D([], [], ls="none", marker="$\\infty$", ms=9, color=INK,
-                      label="interval infinite, no coverage bar (calibration n < 9)")]
-    fig.legend(handles=handles, loc="upper center", ncol=3, fontsize=7.2, bbox_to_anchor=(0.5, 1.07))
-    fig.text(0.01, -0.06, "Group held out; n = evaluation cells per run. Dashed 0.90, dotted 0.80. SNL 15C not "
+                      label="interval infinite, no bar (calibration n < 9)")]
+    fig.legend(handles=handles, loc="upper center", ncol=4, fontsize=6.8, bbox_to_anchor=(0.5, 1.07))
+    fig.text(0.01, -0.09, "Group held out; n = evaluation cells per run. Dashed 0.90, dotted 0.80. Hatched, lighter bars: "
+             "groups with n < 10 evaluation cells, where one cell moves coverage by > 0.10.\nSNL 15C not "
              "evaluable (4 in-range cells). Source: results/conf/<dataset>/summary.csv.", fontsize=6.5, color=MUTED)
     fig.tight_layout()
     save(fig, "fig6_confirmatory")
@@ -389,27 +407,33 @@ def table_gates():
     s3 = lgbm_a[(lgbm_a.split == "S3") & lgbm_a.group.str.startswith("heldout:")]
     w2, w3 = s2.loc[s2.pilot_cov.idxmin()], s3.loc[s3.pilot_cov.idxmin()]
     close(s1p.pilot_cov, 0.903); close(w2.pilot_cov, 0.056); close(w3.pilot_cov, 0.613)
-    R += [["Pilot", "S1 mean pooled coverage", "0.87-0.93", f"{s1p.pilot_cov:.3f}", "yes", "PASS"],
+    R += [["Pilot", "S1 mean pooled coverage", "0.87-0.93", f"{s1p.pilot_cov:.3f}", "yes", ""],
           ["Pilot", "S2 or S3 worst group", "< 0.80",
            f"S2 {w2.pilot_cov:.3f} ({w2.group.split(':')[1]}, n {int(w2.n)}); S3 {w3.pilot_cov:.3f} "
-           f"({w3.group.split(':')[1]}, n {int(w3.n)})", "yes", ""]]
+           f"({w3.group.split(':')[1]}, n {int(w3.n)})", "yes", ""],
+          ["Pilot", "VERDICT", "", "both criteria met", "", "PASS"]]
     ir = inr_a[inr_a.subset == "in_range"].set_index("heldout_batch").loc[BATCHES]
-    R += [["R1", "S1 mean pooled coverage", "0.87-0.93", f"{s1p.r1_cov:.3f}", "yes", "PASS"],
+    R += [["R1", "S1 mean pooled coverage", "0.87-0.93", f"{s1p.r1_cov:.3f}", "yes", ""],
           ["R1", "some batch in-range < 0.80, n >= 15", "< 0.80",
            ", ".join(f"{b} {ir.loc[b, 'coverage']:.3f} (n {int(ir.loc[b, 'n_cells'])})" for b in BATCHES),
-           "yes (4/4)", ""]]
+           "yes (4/4)", ""],
+          ["R1", "VERDICT", "", "both criteria met", "", "PASS"]]
     for k in [1, 2, 3, 5]:
         s = matr_mean(r2s, "ii_recal", k)
         ok = s.coverage.mean() >= 0.85 and s.coverage.min() >= 0.75
         R.append(["R2", f"(ii), k = {k}: mean; min batch", ">= 0.85; >= 0.75",
                   f"{s.coverage.mean():.3f}; {s.coverage.min():.3f} ({s.coverage.idxmin()})", "yes" if ok else "no",
-                  "PASS (not trusted)" if k == 1 else ""])
+                  ""])
+    R.append(["R2", "VERDICT", "", "criteria met at k = 3 and k = 5 (smallest k = 3)", "",
+              "PASS (not trusted: margin 0.004)"])
     for k in [1, 2, 3, 5]:
         s = matr_mean(r3s, "iv_batch", k)
         ok = s.coverage.mean() >= 0.85 and s.coverage.min() >= 0.80
         R.append(["R3", f"(iv), k = {k}: mean; min batch", ">= 0.85; >= 0.80",
                   f"{s.coverage.mean():.3f}; {s.coverage.min():.3f} ({s.coverage.idxmin()})", "yes" if ok else "no",
-                  "VOID (gate flaw: over-coverage)" if k == 1 else ""])
+                  ""])
+    R.append(["R3", "VERDICT", "", "met at every k <= 5, by over-coverage", "",
+              "VOID (addendum: gate had no upper bound)"])
     verdicts = {"SNL": "FAIL", "Tongji": "PASS", "ZN-coin": "FAIL"}
     for d in CONF:
         a, h = conf_k5(d, "a_none"), conf_k5(d, "iii_honest")
@@ -419,14 +443,21 @@ def table_gates():
         afail = [f"{g} {a.loc[g, 'coverage']:.3f}" + (" (∞)" if a.loc[g, "n_inf"] else "") for g in a.index]
         c3 = (not a_inf) and h.width.mean() / a.width.mean() <= 1.3
         R += [[f"Conf. {d}", "(iii) mean coverage, k = 5", "0.85-0.95", f"{m:.3f}", "yes" if 0.85 <= m <= 0.95 else "no",
-               verdicts[d]],
+               ""],
               [f"Conf. {d}", "(iii) every group", ">= 0.80", f"min {mn:.3f}", "yes" if mn >= 0.80 else "no", ""],
               [f"Conf. {d}", "width (iii) / width (a)", "<= 1.3", ratio, "yes" if c3 else "no", ""],
               [f"Conf. {d}", "(a) fails: some group < 0.80", "required", "; ".join(afail),
-               "yes" if (a.coverage < 0.80).any() else "no", ""]]
-    R.append(["Conf. overall", "gate + (a) fails in >= 2 of 3 datasets", ">= 2", "1 (Tongji)", "no", "FAIL"])
+               "yes" if (a.coverage < 0.80).any() else "no", ""],
+              [f"Conf. {d}", "VERDICT", "", ("criteria met: " + ", ".join(str(i) for i, ok in [(1, 0.85 <= m <= 0.95), (2, mn >= 0.80), (3, c3)] if ok)
+                + "; not met: " + (", ".join(str(i) for i, ok in [(1, 0.85 <= m <= 0.95), (2, mn >= 0.80), (3, c3)] if not ok) or "none")
+                + ("; (a) fails" if (a.coverage < 0.80).any() else "; (a) does not fail")),
+               "", f"gate {verdicts[d]}"]]
+    R.append(["Conf. overall", "gate + (a) fails in >= 2 of 3 datasets", ">= 2", "1 (Tongji)", "no", ""])
+    R.append(["Conf. overall", "VERDICT", "", "", "", "FAIL"])
     df = pd.DataFrame(R, columns=["round", "criterion", "threshold", "observed", "met", "verdict"])
     write_table("tab2_gates", df, "All pre-registered gates",
+                "VERDICT rows give each round's outcome; criterion rows show only whether that criterion was met. "
+                "R2 and R3 gates required some k <= 5 to meet both criteria, so k rows marked no do not decide the verdict. "
                 "Coverage of nominal 90% intervals. Pilot/R1: split conformal (a), LightGBM. R2/R3 means are "
                 "unweighted over the 4 held-out MATR batches, in-range cells. Confirmatory: leave-one-group-out, "
                 "in-range cells, means over evaluable groups; ∞ = interval infinite in all runs (calibration n < 9), "
@@ -436,31 +467,48 @@ def table_gates():
 
 def table_methods():
     R = []
+    n_excl_total = 0
+
+    def row(dataset, key, summ, inf_mask, inf_runs):
+        """Coverage mean/min over groups with finite intervals only; infinite groups shown as ∞."""
+        nonlocal n_excl_total
+        fin = summ[~inf_mask]
+        n_ex = int(inf_mask.sum()); n_excl_total += n_ex
+        if len(fin):
+            mean_c, min_c = f"{fin.coverage.mean():.3f}", f"{fin.coverage.min():.3f} ({fin.coverage.idxmin()})"
+        else:
+            mean_c, min_c = "∞ (all groups)", "∞"
+        inf_any = bool(inf_mask.any())
+        return [dataset, METHOD_STYLE[key][0], mean_c, min_c,
+                (", ".join(f"{g} ∞" for g in summ.index[inf_mask]) if inf_any else "none"),
+                "∞" if inf_any else f"{summ.width.mean():.3f}", "∞" if inf_any else f"{summ.winkler.mean():.3f}",
+                inf_runs]
+
     runs = pd.read_csv(RES / "r3" / "r3_runs.csv")
     for m in ["none", "i_bias", "ii_recal", "iii_honest", "iv_batch"]:
         s = matr_mean(r3s, m, 5)
         rr = runs[(runs.method == m) & (runs.k == 5)]
         ninf = int((~np.isfinite(rr.width)).sum())
-        R.append(["MATR (dev.)", METHOD_STYLE[m][0], f"{s.coverage.mean():.3f}",
-                  f"{s.coverage.min():.3f} ({s.coverage.idxmin()})", f"{s.width.mean():.3f}", f"{s.winkler.mean():.3f}",
-                  f"{ninf}/{len(rr)}"])
+        assert ninf == 0
+        R.append(row("MATR (dev.)", m, s, pd.Series(False, index=s.index), f"{ninf}/{len(rr)}"))
+    close(matr_mean(r3s, "iii_honest", 5).coverage.mean(), 0.887)
     cmap = {"a_none": "none", "i_bias": "i_bias", "iii_honest": "iii_honest", "iv_batch": "iv_batch"}
     for d in CONF:
         for m, key in cmap.items():
             s = conf_k5(d, m)
-            ninf = int(s.n_inf.sum()); nr = 100 * len(s)
-            inf = (s.n_inf > 0).any()
-            R.append([d, METHOD_STYLE[key][0], f"{s.coverage.mean():.3f}",
-                      f"{s.coverage.min():.3f} ({s.coverage.idxmin()})",
-                      "∞" if inf else f"{s.width.mean():.3f}", "∞" if inf else f"{s.winkler.mean():.3f}",
-                      f"{ninf}/{nr}"])
-    df = pd.DataFrame(R, columns=["dataset", "method", "mean coverage", "min group", "mean width (log10)",
-                                  "mean Winkler", "infinite runs"])
+            assert set(s.n_inf.unique()) <= {0, 100}  # infinite in all runs of a group or in none
+            R.append(row(d, key, s, s.n_inf == 100, f"{int(s.n_inf.sum())}/{100 * len(s)}"))
+    df = pd.DataFrame(R, columns=["dataset", "method", "mean coverage (finite groups)", "min group (finite)",
+                                  "groups with infinite intervals", "mean width (log10)", "mean Winkler",
+                                  "infinite runs"])
     write_table("tab3_methods_k5", df, "Method comparison at k = 5 labelled cells from the held-out group",
-                "Means unweighted over held-out groups (4 MATR batches; evaluable confirmatory groups). Infinite "
-                "intervals count as covered; width and Winkler shown as ∞ when any group's intervals are infinite. "
+                f"Coverage means and minima are unweighted over held-out groups whose intervals are finite; groups whose "
+                f"intervals are infinite in every run (calibration n < 9) are shown as ∞ and excluded. {n_excl_total} "
+                f"group-method entries were excluded in total: SNL (a) and (i) 2 of 2 groups each, ZN-coin (a) and (i) "
+                f"1 of 3 groups each (package1); none in MATR or Tongji. Width and Winkler are ∞ when any group is infinite. "
                 "(ii) was not run in the confirmatory protocol. Sources: results/r3/r3_summary.csv, results/r3/r3_runs.csv, "
                 "results/conf/<dataset>/summary.csv.")
+    assert n_excl_total == 6, n_excl_total
 
 
 def table_gpr():
@@ -473,9 +521,16 @@ def table_gpr():
             close(num(scov), ref.coverage)
             R.append([b, n, f"{num(gcov):.3f}", gw, gse, f"{ref.coverage:.3f}",
                       f"{ref.mean_half_width_log10 * 2:.3f}", f"{ref.mean_signed_err_log10:+.3f}"])
+        else:
+            assert sub == "all"
+            all_cov = {"b1": 0.707, "b2": 0.349, "b3": 0.750, "b4": 0.733}
+            close(num(gcov), all_cov[b])  # caption quotes these all-cells values
     df = pd.DataFrame(R, columns=["held-out batch", "n (in-range)", "GPR coverage", "GPR width", "GPR signed err.",
                                   "split conf. coverage", "split conf. width", "split conf. signed err."])
-    write_table("tab4_gpr_vs_split", df, "GPR vs split conformal (a), LightGBM, MATR batch held out (in-range cells)",
+    write_table("tab4_gpr_vs_split", df, "GPR vs split conformal (a), LightGBM, MATR batch held out: IN-RANGE cells only",
+                "Subset: in-range held-out cells (true life within the training range); GPR values are the in_range rows of the GPR "
+                "table in results/r2/r2_report.md. The same table's all-cells rows give GPR b1 0.707, b2 0.349, b3 0.750, "
+                "b4 0.733 (pooled 0.633), the values quoted in the R2 text; b3/b4 have no out-of-range cells. "
                 "GPR: central 90% Gaussian interval (R2 secondary). Split conformal: R1 features; width = 2 x recorded mean half-width. Widths in log10; "
                 "signed error = interval centre minus truth. GPR S1 coverage 0.898. Sources: results/r2/r2_report.md, "
                 "results/r1/r1_inrange.csv.")

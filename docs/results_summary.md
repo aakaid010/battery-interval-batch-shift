@@ -94,9 +94,12 @@ across the four batches **and** no batch below 0.75.
 **Verdict: PASS** (smallest k = 3). Later judged **not trusted** by the PI (see caveats).
 
 **Key numbers.** With no correction, the mean is about 0.49 at every k. (i) at k = 3:
-0.843. GPR (secondary): S1 coverage 0.898 (width 0.192). S2 b1 0.707, b2 0.349, b3 0.750,
-b4 0.733 (pooled 0.633). This does not reproduce the reported "GPR stays valid under a
-one-year shift" in this batch-held-out setup.
+0.843. GPR (secondary): S1 coverage 0.898 (width 0.192). S2, **all held-out cells**:
+b1 0.707, b2 0.349, b3 0.750, b4 0.733 (pooled 0.633). S2, **in-range cells only**: b1 0.744,
+b2 0.378, b3 0.750, b4 0.733 (b3/b4 have no out-of-range cells). Both subsets come from the
+GPR table in `results/r2/r2_report.md` (rows `all` and `in_range`); paper Table 4 uses the
+in-range rows. This does not reproduce the reported "GPR stays valid under a one-year shift"
+in this batch-held-out setup.
 
 **Caveats.**
 * The margin was 0.004, and (i) at k = 3 would fail.
@@ -195,10 +198,10 @@ in those same datasets.
 | **Suggestive** | No-correction intervals also fail under chemistry shift outside MATR | Tongji1 0.757 (n = 24); ZN-coin package2 0.796 (n = 7); one dataset each, small groups |
 | **Suggestive** | A few labelled cells from the new group plus honest recalibration bring coverage near target at modest width | MATR R3 (iii) k = 5: 0.887, min 0.806 (not gated); Tongji gate PASS but k-sensitive; SNL/ZN-coin met coverage criteria 1-2 but not 3 |
 | **Suggestive** | Protocol-cluster shift lowers coverage | S3 cluster 4 0.613 (n = 16), but cluster 4 is under-covered even in S1 (0.603) |
-| **Suggestive** | GPR intervals are better than split-conformal LightGBM under batch shift but not valid | R2 S2 GPR 0.349-0.750 vs 0.126-0.620 |
+| **Suggestive** | GPR intervals are better than split-conformal LightGBM under batch shift but not valid | R2 S2 GPR vs split conformal (a): all held-out cells 0.349-0.750 vs 0.126-0.620; in-range cells 0.378-0.750 vs 0.146-0.620 (`results/r2/r2_report.md`, `results/r1/r1_report.md`, `results/r1/r1_inrange.csv`) |
 | **Failed** | Confirmatory test of honest recalibration across new datasets | Overall FAIL (1 of 3), mainly via infinite baseline intervals from small calibration sets |
 | **Failed / void** | Batch-effect conformal (iv) as a calibrated fix | R3 PASS void (over-covers 0.977-0.996 at 1.5-2.3x width); over-covers again in confirmatory |
 | **Failed / not trusted** | In-sample few-shot recalibration (ii) | R2 PASS by 0.004; b3 never >= 0.80; in-sample scores |
 | **Failed** | Mondrian-by-batch at this data size | 71-75% infinite intervals |
-| **Not reproduced** | "GPR intervals stay valid under a one-year shift" | Not valid under batch hold-out here (pooled 0.633); the shift types may differ, and that study was not checked |
+| **Not reproduced** | "GPR intervals stay valid under a one-year shift" | Not valid under batch hold-out here (pooled over all held-out cells 0.633); the shift types may differ, and that study was not checked |
 | **Open** | Fixing batch-specific spread | b2 over-covers (0.97-1.00) and b3 under-covers under every corrected method on MATR |

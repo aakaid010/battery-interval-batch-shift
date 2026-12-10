@@ -1,7 +1,7 @@
 \begin{table}[t]
 \centering
 \small
-\caption{GPR vs split conformal (a), LightGBM, MATR batch held out (in-range cells)}
+\caption{GPR vs split conformal (a), LightGBM, MATR batch held out: IN-RANGE cells only}
 \label{tab:tab4_gpr_vs_split}
 \begin{tabular}{llllllll}
 \toprule
@@ -13,5 +13,5 @@ b3 & 40 & 0.750 & 0.176 & -0.062 & 0.620 & 0.222 & -0.100 \\
 b4 & 45 & 0.733 & 0.228 & +0.072 & 0.600 & 0.222 & +0.091 \\
 \bottomrule
 \end{tabular}
-\par\smallskip\footnotesize GPR: central 90\% Gaussian interval (R2 secondary). Split conformal: R1 features; width = 2 x recorded mean half-width. Widths in log10; signed error = interval centre minus truth. GPR S1 coverage 0.898. Sources: results/r2/r2\_report.md, results/r1/r1\_inrange.csv.
+\par\smallskip\footnotesize Subset: in-range held-out cells (true life within the training range); GPR values are the in\_range rows of the GPR table in results/r2/r2\_report.md. The same table's all-cells rows give GPR b1 0.707, b2 0.349, b3 0.750, b4 0.733 (pooled 0.633), the values quoted in the R2 text; b3/b4 have no out-of-range cells. GPR: central 90\% Gaussian interval (R2 secondary). Split conformal: R1 features; width = 2 x recorded mean half-width. Widths in log10; signed error = interval centre minus truth. GPR S1 coverage 0.898. Sources: results/r2/r2\_report.md, results/r1/r1\_inrange.csv.
 \end{table}

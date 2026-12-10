@@ -269,3 +269,13 @@ Post-hoc separability check of (v) (not pre-registered; `results/r4/r4_v_separab
 The batches are nearly separable on early-cycle features alone (b2 perfectly), which is why weighted split
 conformal degenerates to infinite intervals here: it is not a usable competitor at these sample sizes, but under
 reading (B) its uninformative coverage still beats (iii) on the worst-batch criterion.
+
+## 7. Second confirmatory test (C2): not run (2026-12-11)
+C2 was declared as a new, separate test with investigator-fixed rules. Its selection rule requires a BatteryLife
+dataset not used before (i.e. not MATR, SNL, Tongji or ZN-coin) with at least 3 groups of at least 20 cells under one grouping variable, within a 4 GB
+download. An inventory built from metadata only (Zenodo BatteryLife_Processed v12, record 21149533, plus the new
+Hugging Face-only Farasis dataset; no cycle-life values or capacity curves opened) found **no qualifying
+dataset**. MICH (formation 20/20) and Farasis (batch b1 73 / b2 31; 120.8 GB) have only two groups of at least
+20 cells. SDU's per-cell protocol assignment is not in BatteryLife metadata. The investigator chose to record
+C2 as **not run**: nothing was downloaded or evaluated, and the rule was not changed. C1 stands as reported.
+Inventory and decision: `docs/protocol_confirmatory_c2.md`.

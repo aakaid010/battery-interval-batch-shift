@@ -36,8 +36,27 @@ MARKER_CITES = {
     "cite Vovk; Angelopoulos and Bates": "vovk2005,angelopoulos2023",
     "cite Tibshirani et al. 2019; Barber et al. 2023": "tibshirani2019,barber2023",
     "cite Vovk": "vovk2005",
-    "cite reviews": None,
 }
+# Markers the investigator asked to resolve: replaced in full, no red text left. The
+# replacement for [list per dataset ...] is a sentence the investigator asked for, built
+# from results/conf/*/features.json (the file the draft names has no feature lists).
+MARKER_RESOLVED = {
+    'cite Hu et al. 2020, Joule, "Battery lifetime prognostics"; Sulzer et al. 2021, Joule':
+        r"\citep{hu2020,sulzer2021}",
+    "list per dataset from docs/inventory_confirmatory.md":
+        r"(SNL: the capacity-fade, charging and temperature features of Table~\ref{tab:features}, 10 in all;"
+        r" Tongji and ZN-coin: the capacity-fade and charging features, 7 in all)",
+}
+HIGHLIGHTS = [  # verbatim from the investigator; at most 85 characters each (checked below)
+    "Random-split validation hides a coverage failure in battery-life intervals",
+    "Coverage of nominal 90% intervals falls to 0.15\u20130.62 under batch shift",
+    "The failure is a batch-specific offset of predictions, not narrow intervals",
+    "On MATR, recalibrating with five new cells beat refitting and weighted conformal",
+    "None of 15 further public datasets has enough cells per group to confirm a fix",
+]
+for _h in HIGHLIGHTS:
+    assert len(_h) <= 85, (len(_h), _h)
+JOURNAL = "Journal of Energy Storage"
 AUTHOR_YEAR = [  # (verbatim text, replacement); applied outside markers only
     ("(Zhang et al., BatLiNet)", r"(\citealp{zhang2025batlinet}, BatLiNet)"),
     ("such as BatteryML and BatteryLife", r"such as BatteryML \citep{zhang2024batteryml} and BatteryLife"),
@@ -68,6 +87,7 @@ MATH_SYMBOLS = {"S_src": r"S_\mathrm{src}", "q_src": r"q_\mathrm{src}", "q_v": "
 MATH_SYM_RE = re.compile(r"(?<![\w\\])(" + "|".join(re.escape(k) for k in MATH_SYMBOLS) + r")(?!\w)")
 
 markers = []      # (section label, marker text) for TODO.md
+resolved = []     # markers replaced as instructed
 cite_uses = []    # citations inserted, for the report
 math_uses = {}    # converted symbol -> count, for the report
 current_section = ""
@@ -92,6 +112,9 @@ def inline(s):
 
     def marker(m):
         text = m.group(1)
+        if text in MARKER_RESOLVED:
+            resolved.append((current_section, "[" + text + "]"))
+            return hold(MARKER_RESOLVED[text])
         markers.append((current_section, "[" + text + "]"))
         tex = r"\mk{[" + esc(text) + "]}"
         keys = MARKER_CITES.get(text)
@@ -117,6 +140,8 @@ def inline(s):
     s = re.sub(r"\blog10\b", lambda m: mathhold("log10", r"$\log_{10}$"), s)
     s = re.sub(r"\bQd\b", lambda m: mathhold("Qd", r"$Q_\mathrm{d}$"), s)
     s = re.sub(r"\bFig\. (\d)", lambda m: hold(r"Fig.~\ref{fig:" + m.group(1) + "}"), s)
+    s = re.sub(r"\bSupplementary Table S1\b", lambda m: hold(r"Supplementary Table~\ref{tab:tabS1_c2_inventory}"), s)
+    s = re.sub(r"\bTable F\b", lambda m: hold(r"Table~\ref{tab:features}"), s)
     s = re.sub(r"\bTable (\d)", lambda m: hold(r"Table~\ref{tab:" + TABFILES[int(m.group(1))] + "}"), s)
     s = re.sub(r"\bSection (\d(?:\.\d)?)", lambda m: hold(r"Section~\ref{sec:" + m.group(1) + "}"), s)
     s = re.sub(r'"([^"]+)"', lambda m: hold("``") + m.group(1) + hold("''"), s)
@@ -311,7 +336,7 @@ preamble = r"""\documentclass[preprint,review,12pt,authoryear]{elsarticle}
 % allow a little extra interword space so long file paths inside markers do not overrun the margin
 \setlength{\emergencystretch}{3em}
 
-\journal{\mk{[Journal name]}}
+\journal{""" + JOURNAL + r"""}
 
 \begin{document}
 
@@ -335,11 +360,7 @@ preamble = r"""\documentclass[preprint,review,12pt,authoryear]{elsarticle}
 
 % Highlights: 3-5 bullets, at most 85 characters each (including spaces)
 \begin{highlights}
-\item \mk{[Highlight 1: at most 85 characters]}
-\item \mk{[Highlight 2: at most 85 characters]}
-\item \mk{[Highlight 3: at most 85 characters]}
-\item \mk{[Highlight 4 (optional): at most 85 characters]}
-\item \mk{[Highlight 5 (optional): at most 85 characters]}
+""" + "\n".join(r"\item " + inline(h) for h in HIGHLIGHTS) + r"""
 \end{highlights}
 
 \begin{abstract}
@@ -388,7 +409,7 @@ for f in FIGFILES.values():
 for f in list(TABFILES.values()) + ["tabS1_c2_inventory"]:
     shutil.copy2(PAPER / "tables" / f"{f}.tex", OUT / "tables" / f"{f}.tex")
 
-report = {"markers": markers, "cites": cite_uses, "math": math_uses, "checklist": checklist,
+report = {"markers": markers, "resolved": resolved, "cites": cite_uses, "math": math_uses, "checklist": checklist,
           "figs": sorted(placed_figs), "table_order": placed_tabs,
           "abstract_words": len(abstract_plain.split())}
 if len(sys.argv) > 1:

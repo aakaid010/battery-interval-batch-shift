@@ -23,8 +23,8 @@ TITLE = ("Conformal intervals for battery cycle-life prediction fail under batch
 # ---------------------------------------------------------------- exhibits
 CAPTIONS = {int(k): v for k, v in json.loads((PAPER / "figures" / "captions.json").read_text(encoding="utf-8")).items()}
 FIGFILES = {1: "fig1_design", 2: "fig2_coverage_by_split", 3: "fig3_miscentring", 4: "fig4_coverage_vs_k",
-            5: "fig5_coverage_vs_width", 6: "fig6_confirmatory"}
-FIGWIDTH = {5: "0.6\\textwidth"}
+            5: "fig5_coverage_vs_width", 6: "fig6_confirmatory", 7: "fig7_offset_coverage", 8: "fig8_power"}
+FIGWIDTH = {5: "0.6\\textwidth", 7: "0.6\\textwidth", 8: "0.9\\textwidth"}
 # Draft table numbers -> table files. LaTeX numbers tables in order of first citation; the
 # drafts' own numbers only identify which table is meant.
 TABFILES = {1: "tab1_datasets", 2: "tab2_gates", 3: "tab3_methods_k5", 4: "tab4_gpr_vs_split"}

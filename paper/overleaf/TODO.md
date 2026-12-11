@@ -4,7 +4,7 @@ Rebuilt on 2026-12-11 from the updated `paper/draft/*.md` by `paper/build_tex.py
 
 The draft text is converted mechanically. No scientific text was written, rewritten, shortened or added, except the per-dataset feature list that replaces a marker at the investigator's request (section 1). Markup was changed only where the build request asked for it (section 5). Everything below is left for the author.
 
-Abstract: 242 words (draft text, counted by whitespace). PDF: 42 pages.
+Abstract: 242 words (draft text, counted by whitespace). PDF: 44 pages.
 
 ## 1. Open markers in the text (shown in red in the PDF)
 
@@ -64,11 +64,24 @@ The draft header lines (document titles, the date/author line and the one-line n
    | Table 4 | 4 | GPR vs split conformal |
    | Table 3 | 5 | Method comparison |
 
+   **Figures follow the same rule.** The offset-coverage figure (the draft's "Fig. 7") is first cited in §5.2, before the draft's Figs. 4–6, so it prints as **Figure 4**:
+
+   | Draft | Printed | Figure |
+   |---|---|---|
+   | Fig. 1–3 | 1–3 | unchanged |
+   | Fig. 7 | 4 | Coverage of (a) predicted from the offset (R5) |
+   | Fig. 4 | 5 | Coverage against k |
+   | Fig. 5 | 6 | Coverage against width |
+   | Fig. 6 | 7 | Confirmatory test |
+   | Fig. 8 | 8 | Power of a coverage test (R5) |
+
+   Every in-text reference uses `\ref`, so text and figures agree. To print the offset figure as Fig. 7, cite it first after the draft's Fig. 6 in the draft, or accept the renumbering.
+
    If the drafts are edited by hand, use the printed numbers.
 2. **Typesetting of feature names.** Feature identifiers (log\_var\_dQ, Q2, Qmax\_minus\_Q2, T\_max, …) and Qdlin are kept as plain text, because they are code names. Set them in `\texttt` if preferred.
 3. **§6.4 and Table S1, Farasis download size.** The text says 121 GB and Table S1 says 120.8 GB. They agree after rounding.
 4. **Table 3 (gates) has no R4 rows.** Its caption says it covers the pilot, R1–R3 and the confirmatory test. R4 appears in Fig. 1 (HOLDS†) and in Table 5. Add R4 rows if the gates table should list every round.
-5. **Fig. 1 shows C2 as a seventh row** ("declared, not run"). §3.3 says "The study ran as six rounds". That is consistent, because C2 was not run, but readers may count seven boxes.
+5. **Fig. 1 now has eight rows**: pilot, R1–R3, confirmatory, R4, C2 ("declared, not run") and R5 ("post-hoc analyses, no gate"). §3.3 says "The study ran as six rounds: a pilot, four amendments on MATR (R1–R4) and a confirmatory test", and then describes R5 and C2 separately. That is consistent, but readers may count eight boxes.
 6. **§6.1, "0.977–0.996 over k = 1–8".** This is correct: mean (iv) coverage on MATR is 0.996, 0.985, 0.987, 0.982 and 0.977 at k = 1, 2, 3, 5 and 8 (results/r3/r3\_summary.csv). No exhibit shows k = 8, so a reader cannot check the 0.977 against a figure or table.
 
 ### Resolved by the draft edits since the last build (checked against results)
@@ -87,10 +100,15 @@ The draft header lines (document titles, the date/author line and the one-line n
 
 ## 5. Changes made in this build
 
-- **Markers resolved:** the Hu/Sulzer citation marker and the per-dataset feature-list marker (section 1).
-- **References:** "Table F" now points to the feature table and "Supplementary Table S1" to Table S1.
-- **Front matter:** the highlights are your five bullets, verbatim. The journal is Journal of Energy Storage.
-- **Exhibits:** unchanged from the previous build (0521fd6). make\_exhibits.py was not rerun, because no committed result changed.
+- **Two new figures from results/r5/** (copied by make\_exhibits.py, with assertions against the values in the drafts):
+  - **Offset coverage** (draft Fig. 7, printed Figure 4): predicted vs observed coverage of (a). Caption says it is a post-hoc decomposition, not an out-of-sample prediction.
+    - asserted: predicted 0.506/0.231/0.537/0.658 and observed 0.600/0.146/0.620/0.600 for b1–b4;
+    - asserted: Tongji1 0.909/0.759; r = 0.904 (MATR) and 0.944 (Tongji).
+  - **Power of a coverage test** (draft Fig. 8, printed Figure 8): error rates against evaluation-group size, with MATR, C1 and MICH marked. Caption says the thresholds ignore calibration-draw variation and are optimistic.
+    - asserted: thresholds 25 and 35.
+  - Both are placed after the paragraph that first cites them (§5.2 and §8).
+- **Fig. 1:** new R5 row, "Post-hoc analyses, no gate", with a grey bar and a grey NO GATE badge. Its recorded-result text comes from the R5 outputs. The caption mentions the grey bar and R5.
+- **Draft edits** (R5 in §3.3, §5.2, contribution 4 and §8) were converted verbatim. Their numbers match results/r5/.
 
 ## 6. References (refs.bib)
 

@@ -99,7 +99,7 @@ The contributions are:
 \item \textbf{A measured failure.} Under batch hold-out, coverage of nominal 90\% intervals falls to 0.146–0.620 on in-range cells across all four MATR batches, robust to extrapolation, to a resistance-data artifact and to the choice of interval method. Gaussian-process intervals keep coverage only when they are wide.
 \item \textbf{A diagnosis.} The failure is miscentring: each batch is predicted with an offset of 0.09–0.15 $\log_{10}$ units, comparable to the interval half-width, while interval width does not change. Where uncorrected intervals failed on the confirmation sets, the misses were also one-sided.
 \item \textbf{An honest test of few-shot fixes.} Recalibrating with about five labelled cells from the new batch brought coverage near target on MATR (0.887) and wherever it could be measured on the confirmation sets. Refitting the model with the same cells did worse (0.821), and weighted conformal prediction, the standard correction for covariate shift, returned infinite intervals for 88\% of cells because the batches are almost perfectly separable on early-cycle features. The pre-registered confirmation failed, mainly because public groups were too small for an uncorrected baseline to be defined. We report the results and the reasons, including two flaws in our own gate designs.
-\item \textbf{A data-adequacy audit.} None of 15 further public datasets in BatteryLife has three natural groups of at least 20 cells, so coverage under batch shift cannot currently be confirmed on public data. We state what data such a test would need.
+\item \textbf{A data-adequacy audit.} None of 15 further public datasets in BatteryLife has three natural groups of at least 20 cells, so coverage under batch shift cannot currently be confirmed on public data. A power calculation shows that such a test needs about 40 cells per group.
 \end{enumerate}
 
 All protocols, amendments, code and results are released so that each verdict can be traced to its pre-registered criterion.
@@ -165,7 +165,7 @@ The study ran as six rounds: a pilot, four amendments on MATR (R1–R4) and a co
 \begin{figure}[tbp]
 \centering
 \includegraphics[width=\textwidth]{figures/fig1_design.pdf}
-\caption{Study design: the pre-registered rounds in the order they were run, with each gate and its verdict. Blue bars mark development rounds on MATR (169 LFP cells, 4 batches); green bars mark confirmation on new data, with the protocol or selection rule fixed before any data were opened. *R2 passed by 0.004 and was judged not trusted. The R3 pass was voided by an addendum because the gate had no upper bound. After R3, MATR was frozen as development data; R4 compared baselines on the same draws and changed no earlier verdict. †The R4 claim holds under the pre-registered rule, which computes worst-batch coverage over finite intervals only; if infinite intervals count as covering, (v) reaches 0.913 and the claim does not hold.}
+\caption{Study design: the pre-registered rounds in the order they were run, with each gate and its verdict. Blue bars mark development rounds on MATR (169 LFP cells, 4 batches); green bars mark confirmation on new data, with the protocol or selection rule fixed before any data were opened; the grey bar marks post-hoc analyses without a gate (R5). *R2 passed by 0.004 and was judged not trusted. The R3 pass was voided by an addendum because the gate had no upper bound. After R3, MATR was frozen as development data; R4 compared baselines on the same draws and changed no earlier verdict, and R5 added post-hoc analyses that change no result. †The R4 claim holds under the pre-registered rule, which computes worst-batch coverage over finite intervals only; if infinite intervals count as covering, (v) reaches 0.913 and the claim does not hold.}
 \label{fig:1}
 \end{figure}
 
@@ -178,7 +178,7 @@ The study ran as six rounds: a pilot, four amendments on MATR (R1–R4) and a co
 
 Amendments R1–R3 were designed after the results of the preceding round, and each file says so. They are therefore pre-registered only in the narrow sense that each gate was fixed before its own round ran; their designs were informed by earlier MATR results. For this reason MATR is treated as a development set, and after R3 no further method changes were made on it. The confirmatory protocol fixed the methods, the primary method, the gate and the dataset-selection rule before any confirmation data were downloaded.
 
-R4 was run after the confirmatory test. It compared further baseline corrections on MATR, on the same draws as R3, and changed no earlier method, result or verdict. A second confirmatory test was declared afterwards but not run, because no dataset met its selection rule (Section~\ref{sec:6.4}).
+R4 was run after the confirmatory test. It compared further baseline corrections on MATR, on the same draws as R3, and changed no earlier method, result or verdict. R5 added two post-hoc analyses without a gate: a decomposition of the coverage loss by the batch offset, and a power calculation for coverage tests. A second confirmatory test was declared afterwards but not run, because no dataset met its selection rule (Section~\ref{sec:6.4}).
 
 Two gates later proved flawed, and both flaws are reported rather than corrected after the fact. The R3 gate set only lower bounds on coverage, so a method that over-covered with very wide intervals could pass; that pass was voided. The confirmatory gate compared interval widths with an uncorrected baseline, which becomes undefined when small calibration sets give infinite intervals (Section~\ref{sec:6}). Code, protocol files, amendments and all results are released with the paper \mk{[add GitHub and Zenodo DOI]}.
 
@@ -292,6 +292,15 @@ The intervals did not fail by being too narrow. Their mean width was about 0.22 
 \label{fig:3}
 \end{figure}
 
+A post-hoc decomposition (R5) checks that the offset accounts for the coverage loss quantitatively. Adding each held-out batch's mean offset to the within-batch spread of the source calibration residuals gives expected coverage of 0.51, 0.23, 0.54 and 0.66 for b1–b4, against observed coverage of 0.60, 0.15, 0.62 and 0.60 (absolute differences 0.06–0.09; r = 0.90 over the 20 seed runs; Fig.~\ref{fig:7}). On Tongji the same decomposition gives r = 0.94. The largest gap is Tongji1 (0.91 expected, 0.76 observed), where the source calibration set held only 1–3 cells of one group. The offset is measured on the same cells whose coverage is observed, so this is a decomposition rather than an out-of-sample prediction.
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=0.6\textwidth]{figures/fig7_offset_coverage.pdf}
+\caption{Coverage of uncorrected split-conformal intervals (a) predicted from the batch offset, against the observed coverage, for the four held-out MATR batches and the three Tongji groups. Predicted coverage is the share of the source calibration residuals, centred within each source batch or group and shifted by the held-out group's mean offset, that falls within the conformal half-width. Large markers are means over five seeds; small markers are single seeds; the dashed line is the identity and the grey line the 0.90 target. This is a post-hoc decomposition (R5), not an out-of-sample prediction: the offset is measured on the same cells whose coverage is observed. Correlation over seed runs: r = 0.90 (MATR), 0.94 (Tongji).}
+\label{fig:7}
+\end{figure}
+
 Holding out charging protocols did not produce a comparable failure. Under S3 the result was weaker and less clear-cut: the worst cluster (cluster 4, n = 16) reached 0.613 in the pilot and 0.575 with R1 features (Fig.~\ref{fig:2}, right). That cluster was, however, also under-covered when its cells appeared in random splits (0.603 in the pilot, 0.581 with R1 features), so its low coverage cannot be attributed to protocol shift. Of the other four clusters, only cluster 1 (n = 16) fell below 0.80 (0.71).
 
 \subsection{Robustness of the failure}\label{sec:5.3}
@@ -397,7 +406,14 @@ Two of our five gates were flawed, and both flaws are instructive. The R3 gate s
 
 \subsection{What data a confirmation needs}\label{sec:7.4}
 
-A confirmatory test of coverage per group at the 90\% level needs, for each held-out group, enough calibration cells for a finite quantile (at least nine) and enough evaluation cells that one cell does not move coverage by many points. With leave-one-group-out, five labelled cells and a 25\% calibration split, this means at least three groups of about 20 or more cells that share one grouping variable, such as production lot or test campaign. None of the public datasets we examined meets this. Publishing lot and campaign identifiers with ageing data, and testing more cells per lot, would make such a test possible.
+How many cells a confirmatory test needs can be computed. A coverage test at the 90\% level should rarely fail a method whose true coverage is 0.90 (observed below 0.80) and rarely pass one whose true coverage is 0.75 (observed at or above 0.85). Under a binomial model (R5, post hoc; Fig.~\ref{fig:8}), both error rates fall below 0.10 at 25 evaluation cells per group and stay below it from 35, which means about 40 in-range cells per group once five labelled cells are used for correction. A finite 90\% quantile also needs at least nine calibration cells. The MATR batches (32–40 evaluation cells) sit at this threshold; of the confirmation groups only ZN-coin package1 (45) exceeds it, and MICH would give at most 15. These thresholds ignore variation from the calibration draw and are therefore optimistic. Publishing lot and campaign identifiers with ageing data, and testing about 40 cells per lot across at least three lots, would make such a test possible.
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=0.9\textwidth]{figures/fig8_power.pdf}
+\caption{Error rates of a per-group coverage test against the number of evaluation cells in the held-out group, under a binomial model. False failure: a method with true coverage 0.90 is observed below 0.80; false pass: a method with true coverage 0.75 is observed at or above 0.85; 10,000 simulated replicates per group size, with k = 5 labelled cells removed from each group. Both rates first fall below 0.10 (dashed line) at 25 evaluation cells and stay below it from 35 (dotted line). Ticks below the axis mark the evaluation-group sizes of the MATR batches, the groups of the first confirmatory test (C1) and MICH (at most 15). The model ignores variation from the calibration draw, so the real error rates are higher and these thresholds are optimistic. Post-hoc analysis (R5).}
+\label{fig:8}
+\end{figure}
 
 \section{Limitations}\label{sec:8}
 

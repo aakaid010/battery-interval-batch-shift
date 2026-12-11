@@ -11,6 +11,7 @@ sentence, to paper/figures/captions.json, which the LaTeX build uses as figure c
 Usage (from repo root):  python paper/make_exhibits.py
 """
 import json
+import shutil
 import re
 from pathlib import Path
 
@@ -162,10 +163,18 @@ def fig1():
          "Dataset selection rule fixed\nbefore any data were opened", "NOT RUN",
          "Declared, not run: no qualifying\ndataset (at most 2 groups of\n>= 20 cells in 15 datasets)"),
     ]
+    # R5 (post hoc, no gate), from the committed R5 outputs
+    r5a, r5b, _, r5_first, r5_stay = r5_values()
+    rounds += [
+        ("R5", "MATR, Tongji,\nsimulation", "Post-hoc analyses, no gate:\ncoverage from the batch offset;\npower of a coverage test",
+         "None (post hoc)", "NO GATE",
+         f"Offset explains (a)'s coverage (MATR\n|diff| {r5a.loc['MATR'].abs_diff.min():.2f}-{r5a.loc['MATR'].abs_diff.max():.2f}); a coverage test"
+         f" needs\n>= {r5_stay} evaluation cells per group"),
+    ]
     assert (v.n_finite[v.index == "b2"] == 0).all()
-    phase = {"Pilot": "dev", "R1": "dev", "R2": "dev", "R3": "dev", "Confirmatory": "conf", "R4": "dev", "C2": "conf"}
-    pcol = {"dev": BLUE, "conf": "#00a383"}
-    vcol = {"PASS": GREEN, "PASS*": GOLD, "VOID": GREY, "FAIL": "#d64545", "HOLDS†": GOLD, "NOT RUN": GREY}
+    phase = {"Pilot": "dev", "R1": "dev", "R2": "dev", "R3": "dev", "Confirmatory": "conf", "R4": "dev", "C2": "conf", "R5": "post"}
+    pcol = {"dev": BLUE, "conf": "#00a383", "post": GREY}
+    vcol = {"PASS": GREEN, "PASS*": GOLD, "VOID": GREY, "FAIL": "#d64545", "HOLDS†": GOLD, "NOT RUN": GREY, "NO GATE": GREY}
     n = len(rounds)
     step, h = 1.9, 1.62
     top = 0.6 + step * n
@@ -198,13 +207,66 @@ def fig1():
     CAPTIONS[1] = (
         "Study design: the pre-registered rounds in the order they were run, with each gate and its verdict. "
         "Blue bars mark development rounds on MATR (169 LFP cells, 4 batches); green bars mark confirmation on "
-        "new data, with the protocol or selection rule fixed before any data were opened. "
+        "new data, with the protocol or selection rule fixed before any data were opened; the grey bar marks "
+        "post-hoc analyses without a gate (R5). "
         "*R2 passed by 0.004 and was judged not trusted. The R3 pass was voided by an addendum because the gate "
         "had no upper bound. After R3, MATR was frozen as development data; R4 compared baselines on the same "
-        "draws and changed no earlier verdict. "
+        "draws and changed no earlier verdict, and R5 added post-hoc analyses that change no result. "
         "†The R4 claim holds under the pre-registered rule, which computes worst-batch coverage over finite "
         f"intervals only; if infinite intervals count as covering, (v) reaches {v.coverage.min():.3f} and the "
         "claim does not hold.")
+
+
+# ============================================================ R5 (post hoc): Figures 7 and 8
+def r5_values():
+    a = pd.read_csv(RES / "r5" / "r5_partA_offset_coverage.csv")
+    sm = pd.read_csv(RES / "r5" / "r5_partA_summary.csv").set_index("dataset")
+    b = pd.read_csv(RES / "r5" / "r5_partB_power.csv")
+    ok = b["both_below_0.10"].values
+    first = int(b.n_eval[ok].min())
+    stay = int(next(n for i, n in enumerate(b.n_eval) if ok[i:].all()))
+    return sm, b, a, first, stay
+
+
+def fig7():
+    sm, _, a, _, _ = r5_values()
+    m = sm.loc["MATR"].set_index("group")
+    for g, pr, ob in [("b1", 0.506, 0.600), ("b2", 0.231, 0.146), ("b3", 0.537, 0.620), ("b4", 0.658, 0.600)]:
+        close(m.loc[g, "predicted"], pr); close(m.loc[g, "observed"], ob)
+    t = sm.loc["Tongji"].set_index("group")
+    close(t.loc["Tongji1", "predicted"], 0.909); close(t.loc["Tongji1", "observed"], 0.759)
+    r = {d: np.corrcoef(a[a.dataset == d].predicted, a[a.dataset == d].observed)[0, 1] for d in ("MATR", "Tongji")}
+    close(r["MATR"], 0.904); close(r["Tongji"], 0.944)
+    for ext in ("pdf", "png"):
+        shutil.copy2(RES / "r5" / f"fig_r5_offset_coverage.{ext}", FIG / f"fig7_offset_coverage.{ext}")
+    CAPTIONS[7] = (
+        "Coverage of uncorrected split-conformal intervals (a) predicted from the batch offset, against the "
+        "observed coverage, for the four held-out MATR batches and the three Tongji groups. "
+        "Predicted coverage is the share of the source calibration residuals, centred within each source batch "
+        "or group and shifted by the held-out group's mean offset, that falls within the conformal half-width. "
+        "Large markers are means over five seeds; small markers are single seeds; the dashed line is the identity "
+        "and the grey line the 0.90 target. "
+        "This is a post-hoc decomposition (R5), not an out-of-sample prediction: the offset is measured on the "
+        f"same cells whose coverage is observed. Correlation over seed runs: r = {r['MATR']:.2f} (MATR), "
+        f"{r['Tongji']:.2f} (Tongji).")
+
+
+def fig8():
+    _, b, _, first, stay = r5_values()
+    assert (first, stay) == (25, 35), (first, stay)
+    for ext in ("pdf", "png"):
+        shutil.copy2(RES / "r5" / f"fig_r5_power.{ext}", FIG / f"fig8_power.{ext}")
+    CAPTIONS[8] = (
+        "Error rates of a per-group coverage test against the number of evaluation cells in the held-out group, "
+        "under a binomial model. "
+        "False failure: a method with true coverage 0.90 is observed below 0.80; false pass: a method with true "
+        "coverage 0.75 is observed at or above 0.85; 10,000 simulated replicates per group size, with k = 5 "
+        "labelled cells removed from each group. "
+        f"Both rates first fall below 0.10 (dashed line) at {first} evaluation cells and stay below it from {stay} "
+        "(dotted line). Ticks below the axis mark the evaluation-group sizes of the MATR batches, the groups of the "
+        "first confirmatory test (C1) and MICH (at most 15). "
+        "The model ignores variation from the calibration draw, so the real error rates are higher and these "
+        "thresholds are optimistic. Post-hoc analysis (R5).")
 
 
 # ============================================================ Figure 2: coverage by split
@@ -637,11 +699,11 @@ def table_inventory_c2():
 
 
 if __name__ == "__main__":
-    for f in [fig1, fig2, fig3, fig4, fig5, fig6, table_datasets, table_gates, table_methods, table_gpr,
+    for f in [fig1, fig2, fig3, fig4, fig5, fig6, fig7, fig8, table_datasets, table_gates, table_methods, table_gpr,
               table_inventory_c2]:
         f()
         print("done", f.__name__)
-    assert sorted(CAPTIONS) == [1, 2, 3, 4, 5, 6]
+    assert sorted(CAPTIONS) == [1, 2, 3, 4, 5, 6, 7, 8]
     for k, c in CAPTIONS.items():
         assert "results/" not in c and "docs/" not in c, k
     (FIG / "captions.json").write_text(json.dumps(CAPTIONS, ensure_ascii=False, indent=1), encoding="utf-8")

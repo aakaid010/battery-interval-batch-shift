@@ -1,3 +1,42 @@
-data/
+# Battery data (BatteryLife downloads, per-cell extracts) are never committed.
+# Exception: three small metadata files that are inputs to the confirmatory and R5 code
+# (no measurements): cell-to-group assignment, zip listings, extraction log.
+data/*
+!data/conf/
+data/conf/*
+!data/conf/groups.csv
+!data/conf/extract.log
+!data/raw_meta/
+data/raw_meta/*
+!data/raw_meta/zip_listings.txt
+
+# LaTeX build files (the compiled PDF is committed as paper/main.pdf)
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+!data/conf/extract.log
+!results/**/*.log
+*.out
+*.spl
+*.synctex.gz
+*.toc
+*.lof
+*.lot
+paper/overleaf/main.pdf
+
+# Python and tool caches
 __pycache__/
 *.pyc
+.cache/
+.ipynb_checkpoints/
+.pytest_cache/
+.venv/
+venv/
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini

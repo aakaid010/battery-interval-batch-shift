@@ -1,6 +1,6 @@
 # TODO for the Overleaf manuscript
 
-Rebuilt on 2026-12-11 from the updated `paper/draft/*.md` by `paper/build_tex.py`, with exhibits from `paper/make_exhibits.py`.
+Rebuilt on 2026-12-13 from the updated `paper/draft/*.md` by `paper/build_tex.py`, with exhibits from `paper/make_exhibits.py`.
 
 The draft text is converted mechanically. No scientific text was written, rewritten, shortened or added, except the per-dataset feature list that replaces a marker at the investigator's request (section 1). Markup was changed only where the build request asked for it (section 5). Everything below is left for the author.
 
@@ -10,14 +10,18 @@ Abstract: 242 words (draft text, counted by whitespace). PDF: 44 pages.
 
 | # | Section | Marker (verbatim) | Status in main.tex |
 |---|---------|-------------------|--------------------|
-| 1 | 1 Introduction | [cite Severson 2019; Attia 2020] | Red marker kept, followed by `\citep{severson2019,attia2020}`. Delete the marker once checked. |
-| 2 | 1 Introduction | [cite Vovk; Angelopoulos and Bates] | Red marker kept, followed by `\citep{vovk2005,angelopoulos2023}`. Delete the marker once checked. |
-| 3 | 2 Related work | [cite Tibshirani et al. 2019; Barber et al. 2023] | Red marker kept, followed by `\citep{tibshirani2019,barber2023}`. Delete the marker once checked. |
-| 4 | 2 Related work | [cite Vovk] | Red marker kept, followed by `\citep{vovk2005}`. Delete the marker once checked. |
-| 5 | 3.1 Datasets | [verify batch dates and sources: b1–b3 from Severson et al. (2019), b4 from Attia et al. (2020)] | **Open, kept.** Neither the MATR cell file names (`MATR_b1c0` … `MATR_b4c*`: batch prefix only) nor the BatteryLife metadata confirm it. The per-cell `meta` field has no date or source. The BatteryLife MATR README cites both papers and gives "Year 2019,2020", but it does not say which batch comes from which paper and gives no dates. The dates in docs/protocol.md (b1 2017-05-12, b2 2017-06-30, b3 2018-04-12, b4 2019-01-24) are attributed there to the original publications, not to the data files, so they were not used. |
-| 6 | 3.3 Pre-registration procedure | [add GitHub and Zenodo DOI] | **Open.** Red marker only. |
+| 1 | 3.3 Pre-registration procedure | [add GitHub and Zenodo DOI] | **Open.** Red marker only. |
 
-### Resolved in this build, as instructed
+### Resolved in this build (2026-12-13, release preparation)
+
+- **Four citation markers removed, citations kept** (as instructed). `build_tex.py` now replaces each marker with its citation only:
+  - [cite Severson 2019; Attia 2020] (§1) becomes `\citep{severson2019,attia2020}`;
+  - [cite Vovk; Angelopoulos and Bates] (§1) becomes `\citep{vovk2005,angelopoulos2023}`;
+  - [cite Tibshirani et al. 2019; Barber et al. 2023] (§2) becomes `\citep{tibshirani2019,barber2023}`;
+  - [cite Vovk] (§2) becomes `\citep{vovk2005}`.
+- **§3.1, [verify batch dates and sources ...]:** removed by the draft edit in 02\_data\_methods.md. The new text says b1–b3 hold the 124 cells of Severson et al. (2019), with start dates 2017-05-12, 2017-06-30 and 2018-04-12, and that b4 matches the 45-cell validation batch of Attia et al. (2020), started 2019-01-24. The counts match the data (41 + 43 + 40 = 124; b4 = 45), and the dates match docs/protocol.md. Those dates come from the original publications, not from the BatteryLife files, so check them against the papers.
+
+### Resolved in the build of 2026-12-11
 
 - **§2, [cite Hu et al. 2020, Joule, "Battery lifetime prognostics"; Sulzer et al. 2021, Joule].** Both papers were found on Crossref and added to refs.bib (`hu2020`, `sulzer2021`; see section 6). The marker is replaced by `\citep{hu2020,sulzer2021}`.
 - **§3.2, [list per dataset from docs/inventory_confirmatory.md].** Replaced by "(SNL: the capacity-fade, charging and temperature features of Table 2, 10 in all; Tongji and ZN-coin: the capacity-fade and charging features, 7 in all)".
@@ -98,17 +102,14 @@ The draft header lines (document titles, the date/author line and the one-line n
 - **§6.4, C2 gate:** now "planned with larger groups and an always-finite baseline", with no gate details that are absent from committed files.
 - **§6.4, SDU:** now "not given in the BatteryLife metadata", which matches the record.
 
-## 5. Changes made in this build
+## 5. Changes made in this build (2026-12-13)
 
-- **Two new figures from results/r5/** (copied by make\_exhibits.py, with assertions against the values in the drafts):
-  - **Offset coverage** (draft Fig. 7, printed Figure 4): predicted vs observed coverage of (a). Caption says it is a post-hoc decomposition, not an out-of-sample prediction.
-    - asserted: predicted 0.506/0.231/0.537/0.658 and observed 0.600/0.146/0.620/0.600 for b1–b4;
-    - asserted: Tongji1 0.909/0.759; r = 0.904 (MATR) and 0.944 (Tongji).
-  - **Power of a coverage test** (draft Fig. 8, printed Figure 8): error rates against evaluation-group size, with MATR, C1 and MICH marked. Caption says the thresholds ignore calibration-draw variation and are optimistic.
-    - asserted: thresholds 25 and 35.
-  - Both are placed after the paragraph that first cites them (§5.2 and §8).
-- **Fig. 1:** new R5 row, "Post-hoc analyses, no gate", with a grey bar and a grey NO GATE badge. Its recorded-result text comes from the R5 outputs. The caption mentions the grey bar and R5.
-- **Draft edits** (R5 in §3.3, §5.2, contribution 4 and §8) were converted verbatim. Their numbers match results/r5/.
+- **Citation markers:** see section 1. No text other than the four markers changed.
+- **Draft edit:** 02\_data\_methods.md §3.1 (MATR batch sources and dates) was converted verbatim.
+- **Exhibits:** regenerated by make\_exhibits.py, with no change apart from PDF timestamps (not committed).
+- **Previous build (2026-12-11):**
+  - R5 offset-coverage figure (printed Figure 4) and power figure (printed Figure 8);
+  - R5 row in Fig. 1.
 
 ## 6. References (refs.bib)
 

@@ -31,6 +31,8 @@ TABFILES = {1: "tab1_datasets", 2: "tab2_gates", 3: "tab3_methods_k5", 4: "tab4_
 FEATURE_CAPTION = "Features computed for each cell from cycles 1\u2013100."
 
 # ---------------------------------------------------------------- citations
+# Citation markers whose references were checked: the investigator asked (release prep) to
+# drop the red marker text and keep only the citation.
 MARKER_CITES = {
     "cite Severson 2019; Attia 2020": "severson2019,attia2020",
     "cite Vovk; Angelopoulos and Bates": "vovk2005,angelopoulos2023",
@@ -115,13 +117,13 @@ def inline(s):
         if text in MARKER_RESOLVED:
             resolved.append((current_section, "[" + text + "]"))
             return hold(MARKER_RESOLVED[text])
-        markers.append((current_section, "[" + text + "]"))
-        tex = r"\mk{[" + esc(text) + "]}"
         keys = MARKER_CITES.get(text)
         if keys:
-            tex += r"~\citep{" + keys + "}"
+            resolved.append((current_section, "[" + text + "]"))
             cite_uses.append(keys)
-        return hold(tex)
+            return hold(r"\citep{" + keys + "}")
+        markers.append((current_section, "[" + text + "]"))
+        return hold(r"\mk{[" + esc(text) + "]}")
 
     s = MARKER_RE.sub(marker, s)
     for old, new in AUTHOR_YEAR:

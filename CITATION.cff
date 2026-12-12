@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "If you use this code or these results, please cite them as below."
+type: software
+title: "Conformal intervals for battery cycle-life prediction fail under batch shift: a pre-registered study of few-shot recalibration"
+version: 1.0.0
+license: MIT
+authors:
+  - family-names: Akaid
+    given-names: Kazi Ahsan Ahmed
+    orcid: "https://orcid.org/0009-0004-2553-1243"
+    affiliation: "Department of Mechanical Engineering, Chittagong University of Engineering & Technology (CUET)"
+keywords:
+  - lithium-ion battery
+  - cycle-life prediction
+  - conformal prediction
+  - uncertainty quantification
+  - distribution shift
+  - pre-registration

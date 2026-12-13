@@ -1,6 +1,6 @@
 # Battery data (BatteryLife downloads, per-cell extracts) are never committed.
-# Exception: three small metadata files that are inputs to the confirmatory and R5 code
-# (no measurements): cell-to-group assignment, zip listings, extraction log.
+# Exception: four small metadata files that are inputs to the confirmatory and R5 code
+# (no measurements): cell-to-group assignment, zip listings, extraction log, Farasis file tree.
 data/*
 !data/conf/
 data/conf/*
@@ -9,6 +9,9 @@ data/conf/*
 !data/raw_meta/
 data/raw_meta/*
 !data/raw_meta/zip_listings.txt
+!data/raw_meta_c2/
+data/raw_meta_c2/*
+!data/raw_meta_c2/farasis_tree.json
 
 # LaTeX build files (the compiled PDF is committed as paper/main.pdf)
 *.aux

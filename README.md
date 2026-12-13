@@ -52,7 +52,7 @@ Each `results/` report names the protocol commit it was run under. `docs/results
 | `results/` | Per-round outputs: run-level CSVs, summaries, reports, logs |
 | `figures/` | Round figures (pilot, R1–R3, confirmatory) |
 | `paper/` | Drafts (`draft/*.md`), exhibit and LaTeX build scripts, Overleaf project (`overleaf/`, `overleaf.zip`), compiled `main.pdf` |
-| `data/` | **Not committed** except three metadata files: `data/conf/groups.csv` (cell-to-group assignment, an input to C1), `data/raw_meta/zip_listings.txt` (zip contents) and `data/conf/extract.log` (download log, read by R5) |
+| `data/` | **Not committed** except four metadata files: `data/conf/groups.csv` (cell-to-group assignment, an input to C1), `data/raw_meta/zip_listings.txt` (zip contents), `data/conf/extract.log` (download log, read by R5) and `data/raw_meta_c2/farasis_tree.json` (Hugging Face file listing of Farasis, read by R5 Part C) |
 
 ## Data
 
@@ -62,8 +62,14 @@ The raw and processed battery data are **not** in this repository. Download them
   - `MATR.zip` (169 cells);
   - `SNL.zip` (61), `Tongji.zip` (130) and `ZN-coin.zip` (140);
   - `Life labels.zip` (the `<dataset>_labels.json` files).
-- **Version:** the Zenodo version number was not recorded in any downloaded file; see `docs/data_version_check.md`. The data were downloaded on 2026-12-09/10. At that time the BatteryLife dataset card listed releases v10 (2026-02-24), v11 (2026-04-22) and v12 (2026-07-03). The v11 and v12 notes do not mention MATR, SNL, Tongji or ZN-coin. The label JSONs carry zip timestamps of 2026-04-16. The BatteryLife code was at commit `3b17bb5`.
-- **Licence:** BatteryLife releases the processed data under the MIT licence.
+- **Version:** Zenodo record 19688272 is BatteryLife_Processed **v11 (2026-04-22)**, as recorded in `docs/protocol_confirmatory_c2.md`. All MATR, SNL, Tongji and ZN-coin files came from this record, downloaded on 2026-12-09/10.
+  - **Later release:** v12 (record 21149533, 2026-07-03) differs from v11 only in `READMEs.zip`, `Life labels.zip` and `XJTU.zip`, so the cell files used here are identical in both.
+  - **Details:** see `docs/data_version_check.md`.
+- **Credit and licence:** the data are from BatteryLife (Tan et al., 2025; doi:10.1145/3711896.3737372), released under the MIT licence. The following are derived from BatteryLife data and metadata:
+  - the per-cell features, cycle lives and run-level values in `results/`;
+  - the metadata files in `data/` (group assignment, zip listings, extraction log, Farasis file listing).
+
+  Please cite BatteryLife when you use them.
 
 The extractors stream one cell at a time from the Zenodo zip with HTTP range requests (`src/remotezip.py`), so a full zip is never stored. Pickles are loaded with a restricted unpickler (`src/safeload.py`), and only a compact per-cell summary (`.npz`) is written. Download `Life labels.zip` from the same record by hand and unzip it to `data/raw_meta/ex/Life labels/`.
 
@@ -109,13 +115,13 @@ python -I src/r4.py .
 python -I src/r4_report.py .
 python -I src/r4_v_separability.py .
 
-# R5 (025d3bc): post hoc; needs data/cells and data/raw_meta_c2/farasis_tree.json
+# R5 (025d3bc): post hoc; needs data/cells (Part A) and data/raw_meta_c2/farasis_tree.json (Part C, committed)
 python src/r5.py .
 ```
 
 **Notes on the commands:**
 - **Labels file name:** `Life labels.zip` unpacks into a folder whose name contains a space, hence the quotes.
-- **R5 Part C** reads the saved Farasis file tree from Hugging Face (`Battery-Life/BatteryLife_Processed`), which is not committed. See `docs/amendment_r5.md` for how it was obtained. Parts A and B do not need it.
+- **R5 Part C** reads the saved Hugging Face file tree of Farasis (`Battery-Life/BatteryLife_Processed`), committed as `data/raw_meta_c2/farasis_tree.json`. See `docs/amendment_r5.md` for how it was obtained.
 - **Fixed seeds:** results are deterministic given the seeds stated in each protocol.
 
 **Paper:**
@@ -130,4 +136,4 @@ cd paper/overleaf && latexmk -pdf main.tex
 
 - **Code and text:** MIT licence (see `LICENSE`).
 - **Citation:** see `CITATION.cff`.
-- **Data:** the BatteryLife data are covered by their own licence and citation requirements (Tan et al., 2025, KDD; doi:10.1145/3711896.3737372).
+- **Data:** BatteryLife (Tan et al., 2025, KDD; doi:10.1145/3711896.3737372), MIT licence. Cite it for the derived values in `results/` and the metadata in `data/`.

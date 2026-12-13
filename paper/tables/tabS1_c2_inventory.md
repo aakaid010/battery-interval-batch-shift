@@ -1,6 +1,6 @@
 **Inventory of the 15 BatteryLife datasets not used before, screened for the second confirmatory test.**
 
-| dataset | chemistry / format | cells | download (GB) | grouping variables: cells per group |
+| Dataset | Chemistry / format | Cells | Download (GB) | Grouping variables: cells per group |
 |---|---|---|---|---|
 | MICH | NMC111/graphite pouch, 2.36 Ah | 40 | 0.120 | temperature: 25C 21 / 45C 19 ; formation: BL 20 / MC 20 ; temperature × formation: 25C-BL 11 / 25C-MC 10 / 45C-MC 10 / 45C-BL 9 ; protocol: 1-1C 40 |
 | Farasis (v12, Hugging Face only) | NMC811/graphite (PA, PB, PC) and NMC9/Si-C (PD), pouch | 123 | 120.8 | batch token: b1 73 / b2 31 / none (PD) 11 ; cell type: PC 79 / PA 19 / PB 14 / PD 11 ; type × batch: PC-b1 57 / PC-b2 22 / PD 11 / PB-b1 10 / PA-b3 8 / PA-b1 6 / PA-b2 5 / PB-b2 4 ; protocol token: CCCV 86 / none 30 / MP 5 / Driving 2 |

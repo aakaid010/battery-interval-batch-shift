@@ -27,7 +27,12 @@ CAPTIONS = {int(k): v for k, v in json.loads((PAPER / "figures" / "captions.json
 # numbers figures and tables in order of first citation.
 FIGFILES = {1: "fig1_design", 2: "fig2_coverage_by_split", 3: "fig3_miscentring", 4: "fig4_coverage_vs_k",
             6: "fig6_confirmatory", 8: "fig8_power"}
-FIGWIDTH = {5: "0.6\\textwidth", 7: "0.6\\textwidth", 8: "0.9\\textwidth"}  # keyed by exhibit number (5, 7: supplement)
+# Figure widths as a fraction of \linewidth (1 for multi-panel figures, 0.75 for single-panel ones), keyed by exhibit
+# number; make_exhibits.py draws each figure at this printed width and checks its text is at least 7 pt.
+_FRAC = json.loads((PAPER / "figures" / "widths.json").read_text(encoding="utf-8"))
+_FIGNAME = {1: "fig1_design", 2: "fig2_coverage_by_split", 3: "fig3_miscentring", 4: "fig4_coverage_vs_k",
+            5: "fig5_coverage_vs_width", 6: "fig6_confirmatory", 7: "fig7_offset_coverage", 8: "fig8_power"}
+FIGWIDTH = {n: (r"\linewidth" if _FRAC[f] == 1 else f"{_FRAC[f]:g}\\linewidth") for n, f in _FIGNAME.items()}
 TABFILES = {1: "tab1_datasets", 3: "tab3_methods_k5"}
 # Supplementary Material (separate document); the drafts cite these by their fixed S-numbers.
 # (S-number, file, exhibit number for captions.json / FIGWIDTH)
@@ -49,7 +54,7 @@ MARKER_CITES = {
 # which now state the feature lists, URL and DOI themselves; any other marker stays red.)
 MARKER_RESOLVED = {
     'cite Hu et al. 2020, Joule, "Battery lifetime prognostics"; Sulzer et al. 2021, Joule':
-        r"\citep{hu2020,sulzer2021}",
+        r"\cite{hu2020,sulzer2021}",
 }
 HIGHLIGHTS = [  # verbatim from the investigator; at most 85 characters each (checked below)
     "Random-split validation hides a coverage failure in battery-life intervals",
@@ -61,20 +66,24 @@ HIGHLIGHTS = [  # verbatim from the investigator; at most 85 characters each (ch
 for _h in HIGHLIGHTS:
     assert len(_h) <= 85, (len(_h), _h)
 JOURNAL = "Journal of Energy Storage"
+# Numbered citations (Journal of Energy Storage, elsarticle-num): a textual citation keeps the authors' names as
+# written in the draft and replaces the year with the reference number ("Severson et al. [n]"); a parenthetical
+# citation becomes the bracketed number ("... BatteryLife [n]"). The space before a citation is made unbreakable
+# in inline().
 AUTHOR_YEAR = [  # (verbatim text, replacement); applied outside markers only
-    ("(Zhang et al., BatLiNet)", r"(\citealp{zhang2025batlinet}, BatLiNet)"),
-    ("such as BatteryML and BatteryLife", r"such as BatteryML \citep{zhang2024batteryml} and BatteryLife"),
-    ("Severson et al. (2019)", r"\citet{severson2019}"),
-    ("Attia et al. (2020)", r"\citet{attia2020}"),
-    ("(Tan et al., 2025)", r"\citep{tan2025}"),
-    ("Yu et al. (2024)", r"\citet{yu2024}"),
-    ("Javanmardi and Hüllermeier (2022)", r"\citet{javanmardi2022}"),
-    ("Wu et al. (2026)", r"\citet{wu2026}"),
-    ("Pregowska and Marynowicz (2026)", r"\citet{pregowska2026}"),
-    ("Liu (2026)", r"\citet{liu2026}"),
-    ("(Preger et al., 2020)", r"\citep{preger2020}"),
-    ("(Zhu et al., 2022)", r"\citep{zhu2022}"),
-    ("Tibshirani et al. (2019)", r"\citet{tibshirani2019}"),
+    ("(Zhang et al., BatLiNet)", r"(Zhang et al.~\cite{zhang2025batlinet}, BatLiNet)"),
+    ("such as BatteryML and BatteryLife", r"such as BatteryML \cite{zhang2024batteryml} and BatteryLife"),
+    ("Severson et al. (2019)", r"Severson et al.~\cite{severson2019}"),
+    ("Attia et al. (2020)", r"Attia et al.~\cite{attia2020}"),
+    ("(Tan et al., 2025)", r"\cite{tan2025}"),
+    ("Yu et al. (2024)", r"Yu et al.~\cite{yu2024}"),
+    ("Javanmardi and Hüllermeier (2022)", r"Javanmardi and Hüllermeier~\cite{javanmardi2022}"),
+    ("Wu et al. (2026)", r"Wu et al.~\cite{wu2026}"),
+    ("Pregowska and Marynowicz (2026)", r"Pregowska and Marynowicz~\cite{pregowska2026}"),
+    ("Liu (2026)", r"Liu~\cite{liu2026}"),
+    ("(Preger et al., 2020)", r"\cite{preger2020}"),
+    ("(Zhu et al., 2022)", r"\cite{zhu2022}"),
+    ("Tibshirani et al. (2019)", r"Tibshirani et al.~\cite{tibshirani2019}"),
 ]
 MARKER_RE = re.compile(r"\[((?:cite|verify|list per dataset|add GitHub)[^\]]*)\]")
 
@@ -137,7 +146,7 @@ def inline(s):
         if keys:
             resolved.append((current_section, "[" + text + "]"))
             cite_uses.append(keys)
-            return hold(r"\citep{" + keys + "}")
+            return hold(r"\cite{" + keys + "}")
         markers.append((current_section, "[" + text + "]"))
         return hold(r"\mk{[" + esc(text) + "]}")
 
@@ -176,19 +185,20 @@ def inline(s):
     s = re.sub("\x02(\\d+)\x02", lambda m: r"\emph{" + esc(ital[int(m.group(1))]) + "}", s)
     for _ in range(3):  # held items may sit inside bold/italic text
         s = re.sub("\x00(\\d+)\x00", lambda m: held[int(m.group(1))], s)
-    return s
+    return s.replace(" \\cite{", "~\\cite{")  # no line break between a word and its citation number
 
 
 def md_table(rows):
     """The draft's Markdown feature table, as a numbered and captioned table float."""
     cells = [[c.strip() for c in r.strip().strip("|").split("|")] for r in rows]
     head, body = cells[0], [r for r in cells[2:]]
-    out = [r"\begin{table}[t]", r"\centering", r"\small", r"\caption{" + inline(FEATURE_CAPTION) + "}",
-           r"\label{tab:features}", r"{\def\arraystretch{1.15}\renewcommand{\baselinestretch}{1}\selectfont",
-           r"\begin{tabularx}{\textwidth}{@{}p{0.22\textwidth}p{0.3\textwidth}X@{}}",
-           r"\toprule", " & ".join(r"\textbf{" + inline(c) + "}" for c in head) + r" \\", r"\midrule"]
+    out = [r"\begin{table}[tbp]", r"\centering", r"\small", r"\caption{" + inline(FEATURE_CAPTION) + "}",
+           r"\label{tab:features}",
+           r"\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash\hsize=0.75\hsize}X"
+           r">{\raggedright\arraybackslash\hsize=0.85\hsize}X>{\raggedright\arraybackslash\hsize=1.4\hsize}X@{}}",
+           r"\toprule", " & ".join(inline(c) for c in head) + r" \\", r"\midrule"]
     out += [" & ".join(inline(c) for c in r) + r" \\" for r in body]
-    out += [r"\bottomrule", r"\end{tabularx}}", r"\end{table}"]
+    out += [r"\bottomrule", r"\end{tabularx}", r"\end{table}"]
     return "\n".join(out)
 
 
@@ -312,21 +322,54 @@ abstract_plain = re.search(r"\n## Abstract\n\n(.+?)\n\n\*\*Keywords", d01, re.S)
 
 checklist = d02.split("### Items to verify before submission")[1].strip()
 
-preamble = r"""\documentclass[preprint,review,12pt,authoryear]{elsarticle}
+preamble = r"""\documentclass[preprint,12pt]{elsarticle}
 
+\usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
-\usepackage{amsmath,amssymb}
+\usepackage{amsmath}
+\usepackage{newtxtext,newtxmath}  % Times-like text and maths
+\usepackage{microtype}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{setspace}
+\setstretch{1.15}
+\usepackage{etoolbox}
 \usepackage{graphicx}
 \usepackage{booktabs}
 \usepackage{tabularx}
+\usepackage{array}
+\usepackage{xltabular}  % long supplementary tables that break across pages
+\usepackage{pdflscape}
 \usepackage{xcolor}
-\usepackage{adjustbox}
-\usepackage{rotating}
 \usepackage{newunicodechar}
 \usepackage{textcomp}
+\usepackage[font=small,labelfont=bf,labelsep=period,skip=6pt]{caption}
+\captionsetup[figure]{name=Fig.}
 \usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
 \usepackage{xurl}  % lets the repository URL break at the margin
 \usepackage{orcidlink}
+
+% Numbered citations, as used by the Journal of Energy Storage
+\biboptions{numbers,sort&compress}
+
+% Tables and captions are single-spaced
+\AtBeginEnvironment{table}{\setstretch{1}}
+\AtBeginEnvironment{figure}{\setstretch{1}}
+\AtBeginEnvironment{landscape}{\setstretch{1}}
+\AtBeginEnvironment{thebibliography}{\setstretch{1}}
+\renewcommand{\arraystretch}{1.1}
+
+% Floats: allow a page to carry more float material before LaTeX holds floats back
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.1}
+\renewcommand{\floatpagefraction}{0.75}
+\setcounter{topnumber}{3}
+\setcounter{totalnumber}{4}
+\makeatletter  % float pages are filled from the top
+\setlength{\@fptop}{0pt}
+\setlength{\@fpsep}{12pt plus 2fil}
+\setlength{\@fpbot}{0pt plus 1fil}
+\makeatother
 
 % Unicode characters used verbatim in the draft text
 \newunicodechar{−}{\ensuremath{-}}
@@ -348,13 +391,8 @@ preamble = r"""\documentclass[preprint,review,12pt,authoryear]{elsarticle}
 % Open-item markers ([cite], [verify], ...) and placeholders stay visible in red; see TODO.md
 \newcommand{\mk}[1]{\textcolor{red}{#1}}
 
-% Tables are \input from tables/*.tex (written by make_exhibits.py); this wrapper sets single
-% spacing and shrinks a tabular that is larger than the space available.
-\newcommand{\inputtable}[1]{{%
-  \def\baselinestretch{1}\selectfont% single-spaced tables despite the review option
-  \let\origtabular\tabular\let\endorigtabular\endtabular
-  \renewenvironment{tabular}{\begin{adjustbox}{max totalsize={\linewidth}{0.92\textwidth}}\origtabular}{\endorigtabular\end{adjustbox}}%
-  \input{#1}}}
+% Tables are \input from tables/*.tex (written by make_exhibits.py: booktabs + tabularx at the text width)
+\newcommand{\inputtable}[1]{\input{#1}}
 
 % allow a little extra interword space so long file paths inside markers do not overrun the margin
 \setlength{\emergencystretch}{3em}
@@ -408,7 +446,7 @@ Code repository: \url{https://github.com/aakaid010/battery-interval-batch-shift}
 \section*{Acknowledgements}
 \mk{[Acknowledgements to be added by the author(s)]}
 
-\bibliographystyle{elsarticle-harv}
+\bibliographystyle{elsarticle-num}
 \bibliography{refs}
 
 \end{document}
@@ -437,7 +475,7 @@ for n, f in SUPP_TABLES:  # placed in S-number order, so LaTeX numbers them S1, 
     supp.append(r"\inputtable{tables/" + f + "}\n\\clearpage\n")
 for n, f, k in SUPP_FIGS:
     w = FIGWIDTH.get(k, r"\textwidth")
-    supp.append("\n".join([r"\begin{figure}[p]", r"\centering", rf"\includegraphics[width={w}]{{figures/{f}.pdf}}",
+    supp.append("\n".join([r"\begin{figure}[htbp]", r"\centering", rf"\includegraphics[width={w}]{{figures/{f}.pdf}}",
                             r"\caption{" + inline(CAPTIONS[k]) + "}", rf"\label{{fig:S{n}}}", r"\end{figure}", r"\clearpage", ""]))
 supp.append("\n\\end{document}\n")
 (OUT / "supplementary.tex").write_text("".join(supp), encoding="utf-8")

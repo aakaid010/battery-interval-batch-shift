@@ -1,6 +1,6 @@
 **Pre-registered gates of the pilot, rounds R1-R3, the confirmatory test and the R4 comparison, with the observed values and verdicts.**
 
-| round | criterion | threshold | observed | met | verdict |
+| Round | Criterion | Threshold | Observed | Met | Verdict |
 |---|---|---|---|---|---|
 | Pilot | S1 mean pooled coverage | 0.87-0.93 | 0.903 | yes |  |
 | Pilot | S2 or S3 worst group | < 0.80 | S2 0.056 (b2, n 43); S3 0.613 (cluster4, n 16) | yes |  |

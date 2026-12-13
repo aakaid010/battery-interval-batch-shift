@@ -48,17 +48,60 @@ BATCHES = ["b1", "b2", "b3", "b4"]
 CONF = ["SNL", "Tongji", "ZN-coin"]
 
 plt.rcParams.update({
-    "font.size": 9, "axes.spines.top": False, "axes.spines.right": False,
+    "font.family": "sans-serif", "font.sans-serif": ["Arial", "DejaVu Sans"],
+    "font.size": 8, "axes.spines.top": False, "axes.spines.right": False,
     "axes.edgecolor": "#444444", "axes.labelcolor": INK, "xtick.color": INK, "ytick.color": INK,
-    "axes.titlesize": 9.5, "axes.titleweight": "bold", "legend.frameon": False,
+    "axes.titlesize": 8.5, "axes.titleweight": "bold", "legend.frameon": False,
+    "xtick.labelsize": 7.5, "ytick.labelsize": 7.5, "axes.labelsize": 8, "legend.fontsize": 7.5,
     "pdf.fonttype": 42,
 })
 
+# Printed size: the LaTeX text block is 160 mm wide (A4, 2.5 cm margins). Each figure is drawn at
+# the width it is printed at, as a fraction of \linewidth (written to figures/widths.json for the
+# LaTeX build), and save() checks that no text is smaller than MIN_PT once the figure is scaled.
+TEXTWIDTH_IN = 160 / 25.4
+MIN_PT = 7.0
+FIG_FRAC = {"fig1_design": 1.0, "fig2_coverage_by_split": 1.0, "fig3_miscentring": 1.0, "fig4_coverage_vs_k": 1.0,
+            "fig5_coverage_vs_width": 0.75, "fig6_confirmatory": 1.0, "fig7_offset_coverage": 0.75,
+            "fig8_power": 0.75}  # 0.75: single-panel figures
+FONT_CHECK = {}  # figure -> (smallest font in the figure, scale at print, smallest printed size)
+
+
+def print_width(name):
+    return FIG_FRAC[name] * TEXTWIDTH_IN
+
 
 def save(fig, name):
+    fig.canvas.draw()
+    rend = fig.canvas.get_renderer()
+    pad = plt.rcParams["savefig.pad_inches"]
+    width_in = fig.get_tightbbox(rend).width + 2 * pad  # width of the saved (bbox "tight") figure
+    scale = print_width(name) / width_in
+    sizes = [t.get_fontsize() for t in fig.findobj(matplotlib.text.Text)
+             if t.get_visible() and t.get_text().strip() and t.get_window_extent(rend).width > 0]
+    smallest = min(sizes) * scale
+    FONT_CHECK[name] = (min(sizes), round(scale, 3), round(smallest, 2))
+    assert smallest >= MIN_PT, f"{name}: smallest text {smallest:.2f} pt at printed size (scale {scale:.3f})"
     fig.savefig(FIG / f"{name}.png", dpi=300, bbox_inches="tight")
     fig.savefig(FIG / f"{name}.pdf", bbox_inches="tight")
     plt.close(fig)
+
+
+def wrap_to(fig, text, width_in, size, weight="normal"):
+    """Break text into lines no wider than width_in at the given font size (measured, not estimated)."""
+    from matplotlib.font_manager import FontProperties
+    rend = fig.canvas.get_renderer()
+    prop = FontProperties(size=size, weight=weight)
+    lines, cur = [], ""
+    for w in text.split():
+        t = (cur + " " + w).strip()
+        if not cur or rend.get_text_width_height_descent(t, prop, ismath=False)[0] / fig.dpi <= width_in:
+            cur = t
+        else:
+            lines.append(cur)
+            cur = w
+    lines.append(cur)
+    return "\n".join(lines)
 
 
 def close(a, b, tol=0.0006):
@@ -175,34 +218,61 @@ def fig1():
     phase = {"Pilot": "dev", "R1": "dev", "R2": "dev", "R3": "dev", "Confirmatory": "conf", "R4": "dev", "C2": "conf", "R5": "post"}
     pcol = {"dev": BLUE, "conf": "#00a383", "post": GREY}
     vcol = {"PASS": GREEN, "PASS*": GOLD, "VOID": GREY, "FAIL": "#d64545", "HOLDS†": GOLD, "NOT RUN": GREY, "NO GATE": GREY}
-    n = len(rounds)
-    step, h = 1.9, 1.62
-    top = 0.6 + step * n
-    fig, ax = plt.subplots(figsize=(9.6, 0.72 * n + 1.0))
-    ax.set_xlim(0, 13.4); ax.set_ylim(0, top + 0.75); ax.axis("off")
-    cols = {"round": 0.42, "what": 2.25, "gate": 5.35, "verdict": 8.75, "obs": 9.85}
+    # Drawn at print width in inch coordinates; text is re-wrapped (wording unchanged) to fit each column.
+    W = print_width("fig1_design") - 0.25  # leave room for the save padding
+    FS, FS_SMALL, LS = 7.5, 7.2, 1.25
+    cols = {"round": (0.17, 0.78), "what": (1.02, 1.42), "gate": (2.52, 1.52), "verdict": (4.12, 0.58),
+            "obs": (4.78, W - 4.78 - 0.04)}  # x of left edge, column width (inches)
+    fig = plt.figure(figsize=(W, 8))
+    flat = lambda s: s.replace("\n", " ")
+    rows = []
+    for name, data, what, gate, verdict, obs in rounds:
+        rows.append((name, wrap_to(fig, flat(data).replace(" / ", ", "), cols["round"][1], FS_SMALL),
+                     wrap_to(fig, flat(what), cols["what"][1], FS), wrap_to(fig, flat(gate), cols["gate"][1], FS),
+                     verdict, wrap_to(fig, flat(obs), cols["obs"][1], FS)))
+    line_in = FS * LS / 72
+    heights = [max(len(w.split("\n")) for w in (what, gate, obs)) * line_in + 0.16 for _, _, what, gate, _, obs in rows]
+    heights = [max(hh, (1 + len(d.split("\n"))) * line_in + 0.18) for hh, (_, d, *_) in zip(heights, rows)]
+    gap, head = 0.1, 0.3
+    H = sum(heights) + gap * (len(rows) - 1) + head + 0.05
+    fig.set_size_inches(W, H)
+    ax = fig.add_axes([0, 0, 1, 1])
+    ax.set_xlim(0, W); ax.set_ylim(0, H); ax.axis("off")
     for key, lab in [("round", "Round"), ("what", "What changed"), ("gate", "Pre-registered gate"),
                      ("verdict", "Verdict"), ("obs", "Recorded result")]:
-        ax.text(cols[key], top + 0.45, lab, fontsize=8, fontweight="bold", color=MUTED, va="center")
-    ax.plot([0.1, 13.3], [top + 0.15, top + 0.15], color="#9aa5b1", lw=0.6)
-    ys = [top - 0.15 - h / 2 - i * step for i in range(n)]
-    for (name, data, what, gate, verdict, obs), y in zip(rounds, ys):
-        ax.add_patch(FancyBboxPatch((0.12, y - h / 2), 13.16, h, boxstyle="round,pad=0.02,rounding_size=0.08",
+        ax.text(cols[key][0], H - head / 2, lab, fontsize=8, fontweight="bold", color=MUTED, va="center")
+    ax.plot([0.04, W - 0.02], [H - head + 0.03, H - head + 0.03], color="#9aa5b1", lw=0.6)
+    y_top = H - head - 0.02
+    tops = []
+    for (name, data, what, gate, verdict, obs), hh in zip(rows, heights):
+        y = y_top - hh / 2
+        tops.append((y_top, y_top - hh))
+        ax.add_patch(FancyBboxPatch((0.04, y_top - hh), W - 0.06, hh, boxstyle="round,pad=0,rounding_size=0.05",
                                     fc="white", ec="#9aa5b1", lw=0.7, zorder=1))
-        ax.add_patch(plt.Rectangle((0.14, y - h / 2 + 0.03), 0.12, h - 0.06, color=pcol[phase[name]], lw=0, zorder=2))
-        ax.text(cols["round"], y + 0.3, name, fontsize=8.5 if len(name) > 6 else 9, fontweight="bold", color=INK, va="center")
-        ax.text(cols["round"], y + 0.02, data.replace(" / ", ", ").replace("SNL, Tongji, ", "SNL, Tongji,\n")
-                .replace("BatteryLife v12", "BatteryLife\nv12"), fontsize=6.5, color=MUTED, va="top", linespacing=1.15)
-        ax.text(cols["what"], y, what, fontsize=6.8, color=INK, va="center", linespacing=1.3)
-        ax.text(cols["gate"], y, gate, fontsize=6.8, color=INK, va="center", linespacing=1.3)
-        ax.add_patch(FancyBboxPatch((cols["verdict"] - 0.05, y - 0.2), 0.98, 0.4,
-                                    boxstyle="round,pad=0.02,rounding_size=0.1", fc=vcol[verdict], ec="none", zorder=2))
-        ax.text(cols["verdict"] + 0.44, y, verdict, fontsize=7.2, fontweight="bold", color="white",
-                ha="center", va="center", zorder=3)
-        ax.text(cols["obs"], y, obs, fontsize=6.8, color=INK, va="center", linespacing=1.3)
-    for y0, y1 in zip(ys[:-1], ys[1:]):
-        ax.annotate("", xy=(0.2, y1 + h / 2 + 0.02), xytext=(0.2, y0 - h / 2 - 0.02),
-                    arrowprops=dict(arrowstyle="-|>", color="#9aa5b1", lw=0.9, shrinkA=0, shrinkB=0))
+        ax.add_patch(plt.Rectangle((0.05, y_top - hh + 0.02), 0.06, hh - 0.04, color=pcol[phase[name]], lw=0, zorder=2))
+        ax.text(cols["round"][0], y_top - 0.08, name, fontsize=8, fontweight="bold", color=INK, va="top")
+        ax.text(cols["round"][0], y_top - 0.08 - line_in * 1.15, data, fontsize=FS_SMALL, color=MUTED, va="top",
+                linespacing=LS)
+        for key, txt in [("what", what), ("gate", gate), ("obs", obs)]:
+            ax.text(cols[key][0], y, txt, fontsize=FS, color=INK, va="center", linespacing=LS)
+        bx, bw = cols["verdict"]
+        ax.add_patch(FancyBboxPatch((bx, y - 0.1), bw, 0.2, boxstyle="round,pad=0,rounding_size=0.05",
+                                    fc=vcol[verdict], ec="none", zorder=2))
+        ax.text(bx + bw / 2, y, verdict, fontsize=7.2, fontweight="bold", color="white", ha="center", va="center",
+                zorder=3)
+        y_top -= hh + gap
+    for (_, b0), (t1, _) in zip(tops[:-1], tops[1:]):
+        ax.annotate("", xy=(0.08, t1), xytext=(0.08, b0),
+                    arrowprops=dict(arrowstyle="-|>", color="#9aa5b1", lw=0.9, shrinkA=0, shrinkB=0,
+                                    mutation_scale=7))
+    # every text block stays inside its column
+    rend = fig.canvas.get_renderer()
+    fig.canvas.draw()
+    for t in ax.texts:
+        bb = t.get_window_extent(rend).transformed(ax.transData.inverted())
+        for key, (x0, wd) in cols.items():
+            if abs(bb.x0 - x0) < 1e-6 and key != "verdict" and t.get_fontweight() != "bold":
+                assert bb.x1 <= x0 + wd + 0.02, (key, t.get_text()[:30], bb.x1, x0 + wd)
     save(fig, "fig1_design")
     CAPTIONS[1] = (
         "Study design: the pre-registered rounds in the order they were run, with each gate and its verdict. "
@@ -237,8 +307,26 @@ def fig7():
     close(t.loc["Tongji1", "predicted"], 0.909); close(t.loc["Tongji1", "observed"], 0.759)
     r = {d: np.corrcoef(a[a.dataset == d].predicted, a[a.dataset == d].observed)[0, 1] for d in ("MATR", "Tongji")}
     close(r["MATR"], 0.904); close(r["Tongji"], 0.944)
-    for ext in ("pdf", "png"):
-        shutil.copy2(RES / "r5" / f"fig_r5_offset_coverage.{ext}", FIG / f"fig7_offset_coverage.{ext}")
+    # Same plot as results/r5/fig_r5_offset_coverage (src/r5.py, part_a), redrawn from the committed
+    # CSVs at print size so that its text meets the minimum printed size.
+    s = sm.reset_index()
+    fig, ax = plt.subplots(figsize=(print_width("fig7_offset_coverage") - 0.2, 4.3))
+    ax.plot([0, 1], [0, 1], color="0.5", lw=0.8, ls="--", zorder=0)
+    ax.axhline(0.9, color="0.85", lw=0.8, zorder=0)
+    for ds, col, mk in (("MATR", "#2a6fbb", "o"), ("Tongji", "#00a383", "s")):
+        sa, ss = a[a.dataset == ds], s[s.dataset == ds]
+        ax.scatter(sa.predicted, sa.observed, s=14, color=col, alpha=0.35, marker=mk, lw=0)
+        ax.scatter(ss.predicted, ss.observed, s=46, color=col, marker=mk, edgecolor="k", lw=0.6, label=ds)
+        for rr in ss.itertuples():
+            left = rr.group == "b1"  # b1 sits just left of b3: label it on the left so the b3 marker does not cover it
+            ax.annotate(rr.group, (rr.predicted, rr.observed), xytext=(-5 if left else 5, -3), textcoords="offset points",
+                        fontsize=7.5, ha="right" if left else "left")
+    ax.set_xlim(0, 1.02); ax.set_ylim(0, 1.02)
+    ax.set_xlabel("Coverage predicted from the offset")
+    ax.set_ylabel("Observed coverage of (a)")
+    ax.legend(frameon=False, loc="upper left", fontsize=8)
+    fig.tight_layout()
+    save(fig, "fig7_offset_coverage")
     CAPTIONS[7] = (
         "Coverage of uncorrected split-conformal intervals (a) predicted from the batch offset, against the "
         "observed coverage, for the four held-out MATR batches and the three Tongji groups. "
@@ -254,8 +342,28 @@ def fig7():
 def fig8():
     _, b, _, first, stay = r5_values()
     assert (first, stay) == (25, 35), (first, stay)
-    for ext in ("pdf", "png"):
-        shutil.copy2(RES / "r5" / f"fig_r5_power.{ext}", FIG / f"fig8_power.{ext}")
+    # Same plot as results/r5/fig_r5_power (src/r5.py, part_b), redrawn from the committed CSV at print size.
+    import ast
+    src = (ROOT / "src" / "r5.py").read_text(encoding="utf-8")
+    ref_points = ast.literal_eval(re.search(r"^REF_POINTS = (\[.*?\])\n", src, re.S | re.M).group(1))
+    fig, ax = plt.subplots(figsize=(print_width("fig8_power") - 0.2, 3.5))
+    ax.plot(b.n_eval, b.false_fail_sim, color="#c0392b", lw=1.4, label="false failure: true 0.90, observed < 0.80")
+    ax.plot(b.n_eval, b.false_pass_sim, color="#2a6fbb", lw=1.4, label="false pass: true 0.75, observed ≥ 0.85")
+    ax.axhline(0.10, color="0.4", lw=0.8, ls="--")
+    ax.axvline(stay, color="0.4", lw=0.8, ls=":")
+    groups = {"MATR": [p for p in ref_points if p[0].startswith("MATR")],
+              "C1": [p for p in ref_points if not p[0].startswith(("MATR", "MICH"))],
+              "MICH": [p for p in ref_points if p[0].startswith("MICH")]}
+    for (gname, pts), col, yv in zip(groups.items(), ("#2a6fbb", "#00a383", "#e08e0b"), (-0.05, -0.09, -0.13)):
+        xs = [p[1] for p in pts]
+        ax.scatter(xs, [yv] * len(xs), color=col, s=22, marker="|", lw=2, clip_on=False)
+        ax.text(61.5, yv, gname, va="center", fontsize=7.5, color=col)
+    ax.set_xlim(3.5, 61); ax.set_ylim(-0.15, 0.75); ax.set_yticks(np.arange(0, 0.75, 0.1))
+    ax.set_xlabel("Evaluation cells in the held-out group (k = 5 labelled cells removed)")
+    ax.set_ylabel("Probability")
+    ax.legend(frameon=True, facecolor="white", edgecolor="none", framealpha=1, fontsize=8, loc="upper right")
+    fig.tight_layout()
+    save(fig, "fig8_power")
     CAPTIONS[8] = (
         "Error rates of a per-group coverage test against the number of evaluation cells in the held-out group, "
         "under a binomial model. "
@@ -294,8 +402,8 @@ def fig2():
         ("S3: protocol cluster held out", [g.split(":")[1].replace("cluster", "cl. ") + ("\u2020" if g == "heldout:cluster4" else "") for g in s3.group],
          s3.r1_cov.values, [f"{int(v)}" for v in s3.n.values]),
     ]
-    fig, axes = plt.subplots(1, 3, figsize=(8.2, 3.0), sharey=True,
-                             gridspec_kw={"width_ratios": [4, 4, 5]})
+    fig, axes = plt.subplots(1, 3, figsize=(print_width("fig2_coverage_by_split") - 0.2, 2.9), sharey=True,
+                             gridspec_kw={"width_ratios": [5, 4, 5]})
     for ax, (title, labels, cov, ns) in zip(axes, panels):
         x = np.arange(len(labels))
         cols = [BLUE if c >= 0.80 else ORANGE for c in cov]
@@ -304,8 +412,8 @@ def fig2():
         for xi, c, n in zip(x, cov, ns):
             ax.text(xi, c + 0.02, f"{c:.2f}", ha="center", va="bottom", fontsize=7.5, color=INK, zorder=4,
                     bbox=dict(fc="white", ec="none", pad=0.3))
-        ax.set_xticks(x, [f"{l}\n{n}" for l, n in zip(labels, ns)], fontsize=6.8)
-        ax.set_title(title, loc="left", fontsize=8.5)
+        ax.set_xticks(x, [f"{l}\n{n}" for l, n in zip(labels, ns)], fontsize=7.5)
+        ax.set_title(title, loc="left", fontsize=8)
         ax.set_ylim(0, 1.1); ax.grid(axis="y", color="#e6e6e6", lw=0.6, zorder=0)
     axes[0].set_ylabel("coverage of 90% interval")
     fig.tight_layout()
@@ -325,7 +433,7 @@ def fig3():
     pcr = pd.read_csv(RES / "r1" / "per_cell_runs.csv")
     d = pcr[(pcr.split == "S2") & (pcr.model == "lgbm") & (pcr.method == "a_split") & (pcr.seed == 0)].copy()
     d = d.merge(cells[["cell_id", "cycle_life"]], on="cell_id")
-    fig, axes = plt.subplots(1, 4, figsize=(7.4, 2.45), sharex=True, sharey=True)
+    fig, axes = plt.subplots(1, 4, figsize=(print_width("fig3_miscentring") - 0.2, 2.25), sharex=True, sharey=True)
     lo_lim, hi_lim = 2.05, 3.45
     for ax, b in zip(axes, BATCHES):
         g = d[d.instance == b].sort_values("y")
@@ -341,9 +449,9 @@ def fig3():
             ax.scatter(g.y[m & inside], pred[m & inside], s=9, color=col, zorder=3, lw=0)
             ax.scatter(g.y[m & ~inside], pred[m & ~inside], s=11, facecolor="white", edgecolor=col, lw=0.8, zorder=3)
         ax.plot([lo_lim, hi_lim], [lo_lim, hi_lim], color=INK, lw=0.8, zorder=1)
-        ax.set_title(f"{b} held out", loc="left", fontsize=8.5)
-        ax.text(0.04, 0.96, f"in-range cov. {rr.coverage:.3f}\nsigned err. {rr.mean_signed_err_log10:+.3f}",
-                transform=ax.transAxes, fontsize=6.4, va="top", color=INK)
+        ax.set_title(f"{b} held out", loc="left", fontsize=8)
+        ax.text(0.04, 0.96, f"in-range cov. {rr.coverage:.3f}\nsigned err. " + f"{rr.mean_signed_err_log10:+.3f}".replace("-", "\u2212"),
+                transform=ax.transAxes, fontsize=7.5, va="top", color=INK)
         ax.set_xlim(lo_lim, hi_lim); ax.set_ylim(lo_lim, hi_lim); ax.set_aspect("equal")
         ax.grid(color="#eeeeee", lw=0.5, zorder=0)
     axes[0].set_ylabel("predicted log10 cycle life")
@@ -362,7 +470,7 @@ def fig3():
 def fig4():
     methods = ["i_bias", "ii_recal", "iii_honest", "iv_batch"]
     ks = sorted(r3s.k.unique())
-    fig, axes = plt.subplots(1, 5, figsize=(7.6, 2.5), sharey=True)
+    fig, axes = plt.subplots(1, 5, figsize=(print_width("fig4_coverage_vs_k") - 0.2, 2.4), sharey=True)
     for ax, panel in zip(axes, ["mean"] + BATCHES):
         ax.axhspan(0.85, 0.95, color="#e3e8ef", zorder=0)
         ax.axhline(0.90, color=INK, ls="--", lw=0.7, zorder=1)
@@ -377,7 +485,7 @@ def fig4():
             xv = np.arange(len(ks)) + (j - 1.5) * 0.06
             ax.plot(xv, yv, color=col, marker=mk, ms=3.6, lw=1.2, label=lab, zorder=3)
         ax.set_xticks(range(len(ks)), ks)
-        ax.set_title("mean of 4 batches" if panel == "mean" else f"{panel} held out", loc="left", fontsize=8)
+        ax.set_title("mean of 4 batches" if panel == "mean" else f"{panel} held out", loc="left", fontsize=7.5)
         ax.set_xlabel("k")
         ax.set_ylim(0.68, 1.01)
     close(matr_mean(r3s, "iii_honest", 5).coverage.mean(), 0.887)
@@ -386,7 +494,7 @@ def fig4():
     assert all(round(v, 2) == 0.49 for v in none_means), none_means
     axes[0].set_ylabel("in-range coverage")
     h, l = axes[0].get_legend_handles_labels()
-    fig.legend(h, l, loc="upper center", ncol=4, fontsize=7.2, bbox_to_anchor=(0.5, 1.07))
+    fig.legend(h, l, loc="upper center", ncol=4, fontsize=7.5, bbox_to_anchor=(0.5, 1.09))
     fig.tight_layout()
     save(fig, "fig4_coverage_vs_k")
     CAPTIONS[4] = (
@@ -398,7 +506,7 @@ def fig4():
 # ============================================================ Figure 5: coverage vs width (k = 5)
 def fig5():
     methods = ["none", "i_bias", "ii_recal", "iii_honest", "iv_batch"]
-    fig, ax = plt.subplots(figsize=(4.6, 3.3))
+    fig, ax = plt.subplots(figsize=(print_width("fig5_coverage_vs_width") - 0.2, 3.4))
     ax.axvspan(0.85, 0.95, color="#e3e8ef", zorder=0)
     ax.axvline(0.90, color=INK, ls="--", lw=0.7)
     offs = {"none": (6, 4), "i_bias": (-6, -11), "ii_recal": (-6, 7), "iii_honest": (8, -3), "iv_batch": (-6, 6)}
@@ -408,7 +516,8 @@ def fig5():
         cx, wy = s.coverage.mean(), s.width.mean()
         ax.scatter(cx, wy, color=col, marker=mk, s=42, zorder=3, edgecolor="white", lw=0.6)
         ax.annotate(f"{lab}\n({cx:.3f}, {wy:.3f})", (cx, wy), xytext=offs[m], textcoords="offset points",
-                    fontsize=6.6, color=INK, ha="right" if offs[m][0] < 0 else "left", va="center")
+                    fontsize=7.5, color=INK, ha="right" if offs[m][0] < 0 else "left", va="center",
+                    bbox=dict(fc="white", ec="none", alpha=0.85, pad=0.4))
     close(matr_mean(r3s, "iii_honest", 5).width.mean(), 0.237, 0.001)
     ax.set_xlabel("mean in-range coverage (4 held-out batches)")
     ax.set_ylabel("mean interval width (log10)")
@@ -424,7 +533,7 @@ def fig5():
 
 # ============================================================ Figure 6: confirmatory
 def fig6():
-    fig, axes = plt.subplots(1, 3, figsize=(7.4, 2.9), sharey=True, gridspec_kw={"width_ratios": [2, 3, 3]})
+    fig, axes = plt.subplots(1, 3, figsize=(print_width("fig6_confirmatory") - 0.2, 2.9), sharey=True, gridspec_kw={"width_ratios": [2, 3, 3]})
     for ax, d in zip(axes, CONF):
         a, h = conf_k5(d, "a_none"), conf_k5(d, "iii_honest")
         groups = list(h.index)
@@ -436,18 +545,19 @@ def fig6():
                     # no bar: coverage of an infinite interval is not shown as 1.0
                     ax.text(xi + off, 0.01, "∞", ha="center", va="bottom", fontsize=15, color=col, fontweight="bold")
                     ax.text(xi + off, 0.13, "interval infinite in\n100/100 runs", rotation=90, ha="center",
-                            va="bottom", fontsize=6, color=col)
+                            va="bottom", fontsize=7, color=col)
                 else:
                     assert r.n_inf == 0
                     small = r.n_eval < 10
                     ax.bar(xi + off, r.coverage, width=0.34, color=col, alpha=0.45 if small else 1.0,
                            hatch="////" if small else None, edgecolor=col if small else "none", lw=0.6, zorder=2)
-                    ax.text(xi + off, r.coverage + 0.015, f"{r.coverage:.2f}", ha="center", va="bottom", fontsize=6.4)
+                    ax.text(xi + off, r.coverage + 0.015, f"{r.coverage:.2f}", ha="center", va="bottom", fontsize=7,
+                            bbox=dict(fc="white", ec="none", pad=0.2), zorder=4)
         ax.axhline(0.90, color=INK, ls="--", lw=0.8, zorder=3)
         ax.axhline(0.80, color=INK, ls=":", lw=0.8, zorder=3)
-        ax.set_xticks(x, [f"{g}\nn = {int(h.loc[g, 'n_eval'])}" for g in groups], fontsize=7)
+        ax.set_xticks(x, [f"{g}\nn = {int(h.loc[g, 'n_eval'])}" for g in groups], fontsize=7.5)
         ax.set_ylim(0, 1.15); ax.set_xlim(-0.55, len(groups) - 0.45)
-        ax.set_title(d, loc="left", fontsize=9)
+        ax.set_title(d, loc="left", fontsize=8.5)
         ax.grid(axis="y", color="#eeeeee", lw=0.5, zorder=0)
     close(conf_k5("Tongji", "iii_honest").coverage.mean(), 0.930)
     axes[0].set_ylabel("in-range coverage, k = 5")
@@ -457,7 +567,7 @@ def fig6():
                Patch(fc="#bbbbbb", ec=GREY, hatch="////", lw=0.6, label="n < 10 evaluation cells"),
                Line2D([], [], ls="none", marker="$\\infty$", ms=9, color=INK,
                       label="interval infinite, no bar (calibration n < 9)")]
-    fig.legend(handles=handles, loc="upper center", ncol=4, fontsize=6.8, bbox_to_anchor=(0.5, 1.07))
+    fig.legend(handles=handles, loc="upper center", ncol=2, fontsize=7.5, bbox_to_anchor=(0.5, 1.12))
     fig.tight_layout()
     save(fig, "fig6_confirmatory")
     CAPTIONS[6] = (
@@ -477,28 +587,78 @@ def tex_escape(s):
     return s
 
 
-def write_table(name, df, caption, notes="", env="table", colspec=None, split_at=None):
-    """caption: one descriptive sentence; notes: printed under the table. env 'sidewaystable' for wide tables.
-    split_at: row index where the LaTeX table continues in a second float ("(continued)", same number)."""
+def tcell(v):
+    """A table cell: escaped, with en dashes in numeric ranges and true minus/plus signs."""
+    s = tex_escape(v)
+    s = re.sub(r"(?<=\d)-(?=\d)", "--", s)
+    s = re.sub(r"(?<=R\d)-(?=R\d)", "--", s)
+    s = re.sub(r"(?<![\w.$-])([-+])(?=\d)", r"$\1$", s)
+    return s
+
+
+def colspec(cols):
+    """cols: list of (kind, weight). kind L/R: ragged-right / ragged-left (numbers) tabularx X columns, whose
+    widths are in proportion to weight; any other kind is a plain column type (l, r, c)."""
+    xw = [w for k, w in cols if k in ("L", "R")]
+    parts = []
+    for k, w in cols:
+        if k in ("L", "R"):
+            al = r"\raggedright" if k == "L" else r"\raggedleft"
+            parts.append(rf">{{{al}\arraybackslash\hsize={w * len(xw) / sum(xw):.3f}\hsize}}X")
+        else:
+            parts.append(k)
+    return "@{}" + "".join(parts) + "@{}"
+
+
+def hcell(text, align="l"):
+    """A header cell; a newline in text starts a second header line."""
+    lines = [tex_escape(t) for t in text.split("\n")]
+    if len(lines) == 1:
+        return lines[0]
+    return rf"\begin{{tabular}}[b]{{@{{}}{align}@{{}}}}" + r"\\".join(lines) + r"\end{tabular}"
+
+
+def write_table(name, df, caption, notes="", cols=None, head=None, body=None, long=False, colsep=None, stretch=None,
+                verbatim=False):
+    """Booktabs + tabularx table at the full text width, \\small, single-spaced.
+    caption: one descriptive sentence; notes: printed under the table (header abbreviations are explained there).
+    cols: colspec() list; head: LaTeX header row(s) (default: df.columns); body: LaTeX body rows (default: df rows).
+    long: landscape page(s) with xltabular, breaking across pages with "(continued)" headers (supplement only).
+    colsep, stretch: optional \tabcolsep and \arraystretch for this table.
+    verbatim: cells are only escaped (no dash or minus-sign typesetting), for text quoted from a document."""
     assert "results/" not in caption + notes and "docs/" not in caption + notes, name  # no repository paths
-    md = [f"**{caption}**", "", "| " + " | ".join(df.columns) + " |", "|" + "---|" * len(df.columns)]
+    md = [f"**{caption}**", "", "| " + " | ".join(c.replace("\n", " ") for c in df.columns) + " |",
+          "|" + "---|" * len(df.columns)]
     md += ["| " + " | ".join(str(v) for v in r) + " |" for r in df.itertuples(index=False)]
     if notes:
         md += ["", notes]
     (TAB / f"{name}.md").write_text("\n".join(md) + "\n", encoding="utf-8")
-    rows = [" & ".join(tex_escape(v) for v in r) + r" \\" for r in df.itertuples(index=False)]
-    parts = [rows] if split_at is None else [rows[:split_at], rows[split_at:]]
-    tex = []
-    for j, part in enumerate(parts):
-        cap = [rf"\caption{{{tex_escape(caption)}}}", rf"\label{{tab:{name}}}"] if j == 0 else \
-              [r"\addtocounter{table}{-1}", r"\edef\theHtable{\theHtable-continued}", r"\caption{(continued)}"]
-        tex += [rf"\begin{{{env}}}" + ("[t]" if env == "table" else ""), r"\centering", r"\small", *cap,
-                r"\begin{tabular}{" + (colspec or "l" * len(df.columns)) + "}", r"\toprule",
-                " & ".join(tex_escape(c) for c in df.columns) + r" \\", r"\midrule", *part,
-                r"\bottomrule", r"\end{tabular}"]
-        if notes and j == len(parts) - 1:
-            tex += [rf"\par\smallskip\footnotesize {tex_escape(notes)}"]
-        tex += [rf"\end{{{env}}}"]
+    cols = cols or [("L", 1)] * len(df.columns)
+    ncol = len(cols)
+    head = head or " & ".join(hcell(c, "r" if k == "R" else "l") for c, (k, _) in zip(df.columns, cols)) + r" \\"
+    cellf = tex_escape if verbatim else tcell
+    body = body or [" & ".join(cellf(v) for v in r) + r" \\" for r in df.itertuples(index=False)]
+    note_tex = [r"\par\smallskip\noindent",
+                rf"\begin{{minipage}}{{\linewidth}}\footnotesize {tex_escape(notes)}\end{{minipage}}"] if notes else []
+    local = ([rf"\setlength{{\tabcolsep}}{{{colsep}}}"] if colsep else []) + \
+            ([rf"\renewcommand{{\arraystretch}}{{{stretch}}}"] if stretch else [])
+    if not long:
+        tex = [r"\begin{table}[tbp]", r"\centering", r"\small", *local, rf"\caption{{{tex_escape(caption)}}}",
+               rf"\label{{tab:{name}}}", rf"\begin{{tabularx}}{{\textwidth}}{{{colspec(cols)}}}", r"\toprule", head,
+               r"\midrule", *body, r"\bottomrule", r"\end{tabularx}", *note_tex, r"\end{table}"]
+    else:
+        # \footnotesize is 10 pt in the 12 pt class; the notes sit in the last foot, so they stay with the last rows
+        lastfoot = [r"\bottomrule"] + ([rf"\multicolumn{{{ncol}}}{{@{{}}p{{\linewidth}}@{{}}}}{{\rule{{0pt}}{{12pt}}"
+                                        rf"{tex_escape(notes)}}}\\"] if notes else [])
+        tex = [r"\begin{landscape}", r"\footnotesize", *local,
+               rf"\begin{{xltabular}}{{\linewidth}}{{{colspec(cols)}}}",
+               rf"\caption{{{tex_escape(caption)}}}\label{{tab:{name}}}\\", r"\toprule", head, r"\midrule",
+               r"\endfirsthead",
+               rf"\multicolumn{{{ncol}}}{{@{{}}l}}{{\tablename~\thetable{{}} (continued)}}\\[2pt]", r"\toprule", head,
+               r"\midrule", r"\endhead",
+               r"\midrule", rf"\multicolumn{{{ncol}}}{{r@{{}}}}{{\footnotesize (continued on next page)}}\\",
+               r"\endfoot", *lastfoot, r"\endlastfoot",
+               *body, r"\end{xltabular}", r"\end{landscape}"]
     (TAB / f"{name}.tex").write_text("\n".join(tex) + "\n", encoding="utf-8")
 
 
@@ -506,8 +666,8 @@ def table_datasets():
     rows = []
     matr = md_rows(RES / "data_summary.md", r"^## Per batch")
     lives = cells.cycle_life
-    rows.append(["MATR", "development", "collection batch", "169 / 169",
-                 ", ".join(f"{r[0]} {r[2]}" for r in matr), "14 (pilot), 12 (R1-R3)",
+    rows.append(["MATR", "development", "collection batch", "169/169",
+                 ", ".join(f"{r[0]} ({r[2]})" for r in matr), "14 (pilot), 12 (R1-R3)",
                  f"{lives.min()}-{int(lives.median())}-{lives.max()}"])
     grouping = {"SNL": "temperature", "Tongji": "cell series", "ZN-coin": "package"}
     for d in CONF:
@@ -516,13 +676,16 @@ def table_datasets():
         nf = re.search(r"Features used \((\d+)\)", txt).group(1)
         cl = re.search(r"Cycle life \(kept\): min (\d+), median (\d+), max (\d+)", txt)
         grp = md_rows(RES / "conf" / d / "data_summary.md", r"^\| group \| cells")
-        rows.append([d, "confirmation", grouping[d], f"{nz.group(1)} / {nz.group(2)}",
-                     ", ".join(f"{r[0]} {r[2]}" for r in grp), nf, f"{cl.group(1)}-{cl.group(2)}-{cl.group(3)}"])
-    df = pd.DataFrame(rows, columns=["dataset", "role", "grouping", "cells (all / kept)", "kept cells per group",
-                                     "features", "cycle life min-median-max"])
+        rows.append([d, "confirmation", grouping[d], f"{nz.group(2)}/{nz.group(1)}",
+                     ", ".join(f"{r[0]} ({r[2]})" for r in grp), nf, f"{cl.group(1)}-{cl.group(2)}-{cl.group(3)}"])
+    df = pd.DataFrame(rows, columns=["Dataset", "Role", "Grouping", "Cells\nkept/all", "Groups (sizes)",
+                                     "Features", "Cycle life\n(min–median–max)"])
     write_table("tab1_datasets", df, "Datasets used for development and confirmation, with their grouping and cell counts.",
+                "Cells kept/all: cells kept for analysis / cells in the dataset. Groups (sizes): groups under the "
+                "grouping variable, with the number of kept cells in each. Features: number of features used. "
                 "Features were computed from the first 100 cycles. No confirmation dataset has usable "
-                "capacity-voltage curves, and Tongji and ZN-coin have no temperature data.", env="sidewaystable")
+                "capacity-voltage curves, and Tongji and ZN-coin have no temperature data.",
+                cols=[("l", 0), ("l", 0), ("L", 1.05), ("R", 0.75), ("L", 1.35), ("R", 0.95), ("R", 1.6)], colsep="4pt")
 
 
 def table_gates():
@@ -580,7 +743,15 @@ def table_gates():
     R.append(["Conf. overall", "gate + (a) fails in >= 2 of 3 datasets", ">= 2", "1 (Tongji)", "no", ""])
     R.append(["Conf. overall", "verdict", "", "", "", "FAIL"])
     R += r4_gate_rows()
-    df = pd.DataFrame(R, columns=["round", "criterion", "threshold", "observed", "met", "verdict"])
+    df = pd.DataFrame(R, columns=["Round", "Criterion", "Threshold", "Observed", "Met", "Verdict"])
+    body = []
+    for i, r in enumerate(R):
+        if i and r[0] != R[i - 1][0]:
+            body.append(r"\addlinespace[4pt]")
+        cells_ = [tcell(v) for v in r]
+        if r[1].startswith("verdict"):
+            cells_[1], cells_[5] = rf"\emph{{{cells_[1]}}}", rf"\textbf{{{cells_[5]}}}"
+        body.append(" & ".join(cells_) + r" \\")
     write_table("tab2_gates", df, "Pre-registered gates of the pilot, rounds R1-R3, the confirmatory test and "
                 "the R4 comparison, with the observed values and verdicts.",
                 "Verdict rows give each round's outcome; criterion rows show only whether that criterion was met. "
@@ -591,10 +762,8 @@ def table_gates():
                 "counted as covered. R4: MATR, k = 5 ((v) uses no labels), means over the 4 held-out batches, "
                 "in-range cells; reading A is the pre-registered rule, under which criterion 1 uses finite intervals "
                 "only (pooled over each batch's runs); reading B, not pre-registered, counts infinite intervals as "
-                "covering.", env="sidewaystable",
-                colspec="@{}" + "".join(r">{\raggedright\arraybackslash}p{%s}" % w for w in
-                                        ["2.4cm", "5.4cm", "3.0cm", "8.0cm", "0.9cm", "2.6cm"]) + "@{}",
-                split_at=next(i for i, r in enumerate(R) if r[0].startswith("Conf.")))  # two pages
+                "covering.",
+                cols=[("L", 0.95), ("L", 2.25), ("L", 1.1), ("L", 2.55), ("l", 0), ("L", 1.15)], body=body, long=True)
 
 
 R4_METHODS = [("iii_honest", "(iii)"), ("v_weighted", "(v)"), ("vi_refit", "(vi)"), ("vi_refit_w5", "(vi-w)")]
@@ -649,10 +818,10 @@ def table_methods():
         else:
             mean_c, min_c = "∞ (all groups)", "∞"
         inf_any = bool(inf_mask.any())
+        # groups whose intervals are infinite are named after the count of infinite intervals
         return [dataset, METHOD_STYLE[key][0], mean_c, min_c,
-                (", ".join(f"{g} ∞" for g in summ.index[inf_mask]) if inf_any else "none"),
                 "∞" if inf_any else f"{summ.width.mean():.3f}", "∞" if inf_any else f"{summ.winkler.mean():.3f}",
-                inf_runs]
+                inf_runs + (" (" + ", ".join(summ.index[inf_mask]) + ")" if inf_any else "")]
 
     runs = pd.read_csv(RES / "r3" / "r3_runs.csv")
     for m in ["none", "i_bias", "ii_recal", "iii_honest", "iv_batch"]:
@@ -667,8 +836,8 @@ def table_methods():
     assert (v.n_runs == 5).all() and np.isinf(v.width).all() and np.isinf(v.winkler).all()
     R.append(["MATR (dev.)", METHOD_STYLE["v_weighted"][0], f"{v.coverage.mean():.3f}†",
               f"{v.coverage.min():.3f} ({v.coverage.idxmin()})†",
-              ", ".join(f"{b} {100 * v.loc[b, 'share_inf']:.0f}%" for b in BATCHES) + " of cells",
               "∞", "∞", f"{int(v.n_inf.sum())}/{int(v.n_cells.sum())} cells ({100 * V_SHARE_INF:.0f}%)"])
+    v_share = ", ".join(f"{b} {100 * v.loc[b, 'share_inf']:.0f}%" for b in BATCHES)
     v_fin = ", ".join(f"{v.loc[b, 'coverage_finite_only']:.3f} ({b})" for b in BATCHES if v.loc[b, "n_finite"] > 0)
     v_nofin = [b for b in BATCHES if v.loc[b, "n_finite"] == 0]
     assert v_nofin == ["b2"], v_nofin
@@ -682,20 +851,44 @@ def table_methods():
             s = conf_k5(d, m)
             assert set(s.n_inf.unique()) <= {0, 100}  # infinite in all runs of a group or in none
             R.append(row(d, key, s, s.n_inf == 100, f"{int(s.n_inf.sum())}/{100 * len(s)}"))
-    df = pd.DataFrame(R, columns=["dataset", "method", "mean coverage (finite groups)", "min group (finite)",
-                                  "groups with infinite intervals", "mean width (log10)", "mean Winkler",
-                                  "infinite intervals"])
+    df = pd.DataFrame(R, columns=["Dataset", "Method", "Mean\ncoverage", "Worst\ngroup", "Mean\nwidth",
+                                  "Mean\nWinkler", "Infinite\nintervals"])
+    # Panel A: MATR (development); Panel B: the confirmation datasets, one block per dataset
+    ncol = 6
+    body = [rf"\multicolumn{{{ncol}}}{{@{{}}l}}{{\textbf{{Panel A. MATR (development)}}}} \\"]
+    prev = None
+    for r in R:
+        if r[0] != "MATR (dev.)" and r[0] != prev:
+            if prev == "MATR (dev.)":
+                body += [r"\midrule", rf"\multicolumn{{{ncol}}}{{@{{}}l}}{{\textbf{{Panel B. Confirmation datasets}}}} \\"]
+            else:
+                body.append(r"\addlinespace[3pt]")
+            body.append(rf"\multicolumn{{{ncol}}}{{@{{}}l}}{{\textit{{{tcell(r[0])}}}}} \\")
+        prev = r[0]
+        cells_ = [tcell(v) for v in r[1:]]
+        if " (" in r[-1]:  # count, then the affected groups on a second line
+            n_, g_ = r[-1].split(" (", 1)
+            cells_[-1] = rf"\begin{{tabular}}[t]{{@{{}}r@{{}}}}{tcell(n_)}\\({tcell(g_)}\end{{tabular}}"
+        body.append(" & ".join(cells_) + r" \\")
     write_table("tab3_methods_k5", df, "Coverage, width and Winkler score of each interval method with k = 5 labelled "
                 "cells from the held-out group, on MATR and the three confirmation datasets.",
+                "Mean coverage: mean over held-out groups with finite intervals. Worst group: lowest coverage of a "
+                "held-out group with finite intervals (group in parentheses). Mean width: in log10 units. Infinite "
+                "intervals: infinite intervals among all group runs (for (v), among cells), with the groups whose "
+                "intervals are infinite in parentheses. "
                 f"Coverage means and minima are unweighted over held-out groups whose intervals are finite; groups whose "
                 f"intervals are infinite in every run (calibration n < 9) are shown as ∞ and excluded. {n_excl_total} "
                 f"group-method entries were excluded in total: SNL (a) and (i) 2 of 2 groups each, ZN-coin (a) and (i) "
                 f"1 of 3 groups each (package1); none in MATR or Tongji. Width and Winkler are ∞ when any group is infinite. "
                 "(ii) was not run in the confirmatory protocol. (v), (vi) and (vi-w) were added in R4 on the same draws "
                 "as R3. †(v) gives infinite intervals for individual cells; these are counted as covering, and its "
-                "width and Winkler score are therefore infinite. Over finite intervals only, its coverage is "
+                f"width and Winkler score are therefore infinite. Share of cells with infinite (v) intervals: {v_share}. "
+                "Over finite intervals only, its coverage is "
                 f"{v_fin}, with no finite interval in {', '.join(v_nofin)}. (v) uses no labelled cells, so it is "
-                "evaluated on all in-range cells of the held-out batch, with 5 runs per batch.", env="sidewaystable")
+                "evaluated on all in-range cells of the held-out batch, with 5 runs per batch.",
+                cols=[("L", 1), ("r", 0), ("r", 0), ("r", 0), ("r", 0), ("r", 0)], body=body, colsep="5pt",
+                head=" & ".join(hcell(c, "l" if i == 0 else "r") for i, c in enumerate(df.columns[1:])) + r" \\",
+                stretch="1")
     assert n_excl_total == 6, n_excl_total
 
 
@@ -713,15 +906,20 @@ def table_gpr():
             assert sub == "all"
             all_cov = {"b1": 0.707, "b2": 0.349, "b3": 0.750, "b4": 0.733}
             close(num(gcov), all_cov[b])  # caption quotes these all-cells values
-    df = pd.DataFrame(R, columns=["held-out batch", "n (in-range)", "GPR coverage", "GPR width", "GPR signed err.",
-                                  "split conf. coverage", "split conf. width", "split conf. signed err."])
+    df = pd.DataFrame(R, columns=["Held-out batch", "n", "GPR coverage", "GPR width", "GPR signed err.",
+                                  "Split conf. coverage", "Split conf. width", "Split conf. signed err."])
+    head = "\n".join([r" & & \multicolumn{3}{c}{GPR} & \multicolumn{3}{c}{Split conformal (a)} \\",
+                      r"\cmidrule(lr){3-5}\cmidrule(l){6-8}",
+                      r"Batch & n & Coverage & Width & Signed err. & Coverage & Width & Signed err. \\"])
     write_table("tab4_gpr_vs_split", df, "Coverage, width and signed error of Gaussian-process (GPR) and split-conformal (a) "
                 "intervals on the in-range cells of each held-out MATR batch.",
                 "In-range cells are held-out cells whose true life lies within the training range. Over all held-out "
                 "cells, GPR coverage is 0.707 (b1), 0.349 (b2), 0.750 (b3) and 0.733 (b4), pooled 0.633; b3 and b4 have "
                 "no out-of-range cells. GPR: central 90% Gaussian interval (R2 secondary analysis). Split conformal: "
                 "LightGBM, R1 features; width = 2 x recorded mean half-width. Widths in log10 units; signed error = "
-                "interval centre minus truth. GPR coverage under the random split S1 is 0.898.")
+                "interval centre minus truth. GPR coverage under the random split S1 is 0.898. "
+                "Batch: held-out MATR batch; n: in-range cells; Signed err.: signed error.",
+                cols=[("L", 0.8)] + [("R", 1)] * 7, head=head)
 
 
 def table_inventory_c2():
@@ -736,8 +934,8 @@ def table_inventory_c2():
     assert "BL 20 / MC 20" in by["MICH"][4] and "b1 73 / b2 31" in by["Farasis (v12, Hugging Face only)"][4]
     # check against the manuscript's statement: no dataset has 3 groups of >= 20 cells (maximum 2)
     assert sum(1 for r in rows if "2 groups ≥ 20" in r[5]) == 2
-    df = pd.DataFrame(R, columns=["dataset", "chemistry / format", "cells", "download (GB)",
-                                  "grouping variables: cells per group"])
+    df = pd.DataFrame(R, columns=["Dataset", "Chemistry / format", "Cells", "Download\n(GB)",
+                                  "Grouping variables: cells per group"])
     write_table("tabS1_c2_inventory", df, "Inventory of the 15 BatteryLife datasets not used before, screened for the "
                 "second confirmatory test.",
                 "Counts come from dataset metadata, README files and file names only; no cell data or cycle-life "
@@ -745,7 +943,7 @@ def table_inventory_c2():
                 "least three groups of at least 20 cells under one grouping variable, total download at most 4 GB. "
                 "No dataset qualified; the maximum was two groups (MICH, Farasis). Undocumented: a file-name index "
                 "whose meaning is not documented, not treated as a grouping.",
-                env="sidewaystable", colspec=r"p{3.2cm}p{4.2cm}rrp{11.5cm}")
+                cols=[("L", 0.85), ("L", 1.2), ("R", 0.3), ("R", 0.5), ("L", 4.4)], long=True, verbatim=True)
 
 
 if __name__ == "__main__":
@@ -757,3 +955,6 @@ if __name__ == "__main__":
     for k, c in CAPTIONS.items():
         assert "results/" not in c and "docs/" not in c, k
     (FIG / "captions.json").write_text(json.dumps(CAPTIONS, ensure_ascii=False, indent=1), encoding="utf-8")
+    (FIG / "widths.json").write_text(json.dumps(FIG_FRAC, indent=1), encoding="utf-8")
+    for k, (fs, sc, pt) in FONT_CHECK.items():
+        print(f"{k}: smallest font {fs} pt x scale {sc} = {pt} pt printed")

@@ -1,0 +1,10 @@
+{
+ "fig1_design": 1.0,
+ "fig2_coverage_by_split": 1.0,
+ "fig3_miscentring": 1.0,
+ "fig4_coverage_vs_k": 1.0,
+ "fig5_coverage_vs_width": 0.75,
+ "fig6_confirmatory": 1.0,
+ "fig7_offset_coverage": 0.75,
+ "fig8_power": 0.75
+}

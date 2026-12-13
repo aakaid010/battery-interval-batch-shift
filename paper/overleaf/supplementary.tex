@@ -1,18 +1,51 @@
-\documentclass[preprint,review,12pt,authoryear]{elsarticle}
+\documentclass[preprint,12pt]{elsarticle}
 
+\usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
-\usepackage{amsmath,amssymb}
+\usepackage{amsmath}
+\usepackage{newtxtext,newtxmath}  % Times-like text and maths
+\usepackage{microtype}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{setspace}
+\setstretch{1.15}
+\usepackage{etoolbox}
 \usepackage{graphicx}
 \usepackage{booktabs}
 \usepackage{tabularx}
+\usepackage{array}
+\usepackage{xltabular}  % long supplementary tables that break across pages
+\usepackage{pdflscape}
 \usepackage{xcolor}
-\usepackage{adjustbox}
-\usepackage{rotating}
 \usepackage{newunicodechar}
 \usepackage{textcomp}
+\usepackage[font=small,labelfont=bf,labelsep=period,skip=6pt]{caption}
+\captionsetup[figure]{name=Fig.}
 \usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
 \usepackage{xurl}  % lets the repository URL break at the margin
 \usepackage{orcidlink}
+
+% Numbered citations, as used by the Journal of Energy Storage
+\biboptions{numbers,sort&compress}
+
+% Tables and captions are single-spaced
+\AtBeginEnvironment{table}{\setstretch{1}}
+\AtBeginEnvironment{figure}{\setstretch{1}}
+\AtBeginEnvironment{landscape}{\setstretch{1}}
+\AtBeginEnvironment{thebibliography}{\setstretch{1}}
+\renewcommand{\arraystretch}{1.1}
+
+% Floats: allow a page to carry more float material before LaTeX holds floats back
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.1}
+\renewcommand{\floatpagefraction}{0.75}
+\setcounter{topnumber}{3}
+\setcounter{totalnumber}{4}
+\makeatletter  % float pages are filled from the top
+\setlength{\@fptop}{0pt}
+\setlength{\@fpsep}{12pt plus 2fil}
+\setlength{\@fpbot}{0pt plus 1fil}
+\makeatother
 
 % Unicode characters used verbatim in the draft text
 \newunicodechar{−}{\ensuremath{-}}
@@ -34,13 +67,8 @@
 % Open-item markers ([cite], [verify], ...) and placeholders stay visible in red; see TODO.md
 \newcommand{\mk}[1]{\textcolor{red}{#1}}
 
-% Tables are \input from tables/*.tex (written by make_exhibits.py); this wrapper sets single
-% spacing and shrinks a tabular that is larger than the space available.
-\newcommand{\inputtable}[1]{{%
-  \def\baselinestretch{1}\selectfont% single-spaced tables despite the review option
-  \let\origtabular\tabular\let\endorigtabular\endtabular
-  \renewenvironment{tabular}{\begin{adjustbox}{max totalsize={\linewidth}{0.92\textwidth}}\origtabular}{\endorigtabular\end{adjustbox}}%
-  \input{#1}}}
+% Tables are \input from tables/*.tex (written by make_exhibits.py: booktabs + tabularx at the text width)
+\newcommand{\inputtable}[1]{\input{#1}}
 
 % allow a little extra interword space so long file paths inside markers do not overrun the margin
 \setlength{\emergencystretch}{3em}
@@ -81,16 +109,16 @@
 \clearpage
 \inputtable{tables/tab4_gpr_vs_split}
 \clearpage
-\begin{figure}[p]
+\begin{figure}[htbp]
 \centering
-\includegraphics[width=0.6\textwidth]{figures/fig5_coverage_vs_width.pdf}
+\includegraphics[width=0.75\linewidth]{figures/fig5_coverage_vs_width.pdf}
 \caption{Mean in-range coverage against mean interval width for each method on MATR with k = 5 labelled cells. Means over the four held-out batches. Shaded band, 0.85–0.95; dashed line, 0.90.}
 \label{fig:S1}
 \end{figure}
 \clearpage
-\begin{figure}[p]
+\begin{figure}[htbp]
 \centering
-\includegraphics[width=0.6\textwidth]{figures/fig7_offset_coverage.pdf}
+\includegraphics[width=0.75\linewidth]{figures/fig7_offset_coverage.pdf}
 \caption{Coverage of uncorrected split-conformal intervals (a) predicted from the batch offset, against the observed coverage, for the four held-out MATR batches and the three Tongji groups. Predicted coverage is the share of the source calibration residuals, centred within each source batch or group and shifted by the held-out group's mean offset, that falls within the conformal half-width. Large markers are means over five seeds; small markers are single seeds; the dashed line is the identity and the grey line the 0.90 target. This is a post-hoc decomposition (R5), not an out-of-sample prediction: the offset is measured on the same cells whose coverage is observed. Correlation over seed runs: r = 0.90 (MATR), 0.94 (Tongji).}
 \label{fig:S2}
 \end{figure}

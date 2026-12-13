@@ -1,17 +1,20 @@
-\begin{table}[t]
+\begin{table}[tbp]
 \centering
 \small
 \caption{Coverage, width and signed error of Gaussian-process (GPR) and split-conformal (a) intervals on the in-range cells of each held-out MATR batch.}
 \label{tab:tab4_gpr_vs_split}
-\begin{tabular}{llllllll}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash\hsize=0.821\hsize}X>{\raggedleft\arraybackslash\hsize=1.026\hsize}X>{\raggedleft\arraybackslash\hsize=1.026\hsize}X>{\raggedleft\arraybackslash\hsize=1.026\hsize}X>{\raggedleft\arraybackslash\hsize=1.026\hsize}X>{\raggedleft\arraybackslash\hsize=1.026\hsize}X>{\raggedleft\arraybackslash\hsize=1.026\hsize}X>{\raggedleft\arraybackslash\hsize=1.026\hsize}X@{}}
 \toprule
-held-out batch & n (in-range) & GPR coverage & GPR width & GPR signed err. & split conf. coverage & split conf. width & split conf. signed err. \\
+ & & \multicolumn{3}{c}{GPR} & \multicolumn{3}{c}{Split conformal (a)} \\
+\cmidrule(lr){3-5}\cmidrule(l){6-8}
+Batch & n & Coverage & Width & Signed err. & Coverage & Width & Signed err. \\
 \midrule
-b1 & 39 & 0.744 & 0.202 & -0.060 & 0.600 & 0.235 & -0.106 \\
-b2 & 37 & 0.378 & 0.246 & +0.130 & 0.146 & 0.205 & +0.148 \\
-b3 & 40 & 0.750 & 0.176 & -0.062 & 0.620 & 0.222 & -0.100 \\
-b4 & 45 & 0.733 & 0.228 & +0.072 & 0.600 & 0.222 & +0.091 \\
+b1 & 39 & 0.744 & 0.202 & $-$0.060 & 0.600 & 0.235 & $-$0.106 \\
+b2 & 37 & 0.378 & 0.246 & $+$0.130 & 0.146 & 0.205 & $+$0.148 \\
+b3 & 40 & 0.750 & 0.176 & $-$0.062 & 0.620 & 0.222 & $-$0.100 \\
+b4 & 45 & 0.733 & 0.228 & $+$0.072 & 0.600 & 0.222 & $+$0.091 \\
 \bottomrule
-\end{tabular}
-\par\smallskip\footnotesize In-range cells are held-out cells whose true life lies within the training range. Over all held-out cells, GPR coverage is 0.707 (b1), 0.349 (b2), 0.750 (b3) and 0.733 (b4), pooled 0.633; b3 and b4 have no out-of-range cells. GPR: central 90\% Gaussian interval (R2 secondary analysis). Split conformal: LightGBM, R1 features; width = 2 x recorded mean half-width. Widths in log10 units; signed error = interval centre minus truth. GPR coverage under the random split S1 is 0.898.
+\end{tabularx}
+\par\smallskip\noindent
+\begin{minipage}{\linewidth}\footnotesize In-range cells are held-out cells whose true life lies within the training range. Over all held-out cells, GPR coverage is 0.707 (b1), 0.349 (b2), 0.750 (b3) and 0.733 (b4), pooled 0.633; b3 and b4 have no out-of-range cells. GPR: central 90\% Gaussian interval (R2 secondary analysis). Split conformal: LightGBM, R1 features; width = 2 x recorded mean half-width. Widths in log10 units; signed error = interval centre minus truth. GPR coverage under the random split S1 is 0.898. Batch: held-out MATR batch; n: in-range cells; Signed err.: signed error.\end{minipage}
 \end{table}

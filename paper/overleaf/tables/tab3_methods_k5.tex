@@ -1,33 +1,44 @@
-\begin{sidewaystable}
+\begin{table}[tbp]
 \centering
 \small
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1}
 \caption{Coverage, width and Winkler score of each interval method with k = 5 labelled cells from the held-out group, on MATR and the three confirmation datasets.}
 \label{tab:tab3_methods_k5}
-\begin{tabular}{llllllll}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash\hsize=1.000\hsize}Xrrrrr@{}}
 \toprule
-dataset & method & mean coverage (finite groups) & min group (finite) & groups with infinite intervals & mean width (log10) & mean Winkler & infinite intervals \\
+Method & \begin{tabular}[b]{@{}r@{}}Mean\\coverage\end{tabular} & \begin{tabular}[b]{@{}r@{}}Worst\\group\end{tabular} & \begin{tabular}[b]{@{}r@{}}Mean\\width\end{tabular} & \begin{tabular}[b]{@{}r@{}}Mean\\Winkler\end{tabular} & \begin{tabular}[b]{@{}r@{}}Infinite\\intervals\end{tabular} \\
 \midrule
-MATR (dev.) & (a) no correction & 0.492 & 0.146 (b2) & none & 0.221 & 0.830 & 0/400 \\
-MATR (dev.) & (i) bias correction & 0.853 & 0.750 (b3) & none & 0.221 & 0.341 & 0/400 \\
-MATR (dev.) & (ii) in-sample recal. & 0.872 & 0.786 (b3) & none & 0.229 & 0.331 & 0/400 \\
-MATR (dev.) & (iii) honest recal. & 0.887 & 0.806 (b3) & none & 0.237 & 0.325 & 0/400 \\
-MATR (dev.) & (iv) batch-effect conformal & 0.982 & 0.958 (b1) & none & 0.356 & 0.364 & 0/400 \\
-MATR (dev.) & (v) weighted split conformal & 0.959† & 0.913 (b1)† & b1 83\%, b2 100\%, b3 76\%, b4 94\% of cells & $\infty$ & $\infty$ & 710/805 cells (88\%) \\
-MATR (dev.) & (vi) refit & 0.821 & 0.734 (b4) & none & 0.218 & 0.389 & 0/400 \\
-MATR (dev.) & (vi-w) refit, weight 5 & 0.828 & 0.720 (b4) & none & 0.217 & 0.377 & 0/400 \\
-SNL & (a) no correction & $\infty$ (all groups) & $\infty$ & 25C $\infty$, 35C $\infty$ & $\infty$ & $\infty$ & 200/200 \\
-SNL & (i) bias correction & $\infty$ (all groups) & $\infty$ & 25C $\infty$, 35C $\infty$ & $\infty$ & $\infty$ & 200/200 \\
-SNL & (iii) honest recal. & 0.884 & 0.876 (25C) & none & 0.846 & 1.117 & 0/200 \\
-SNL & (iv) batch-effect conformal & 1.000 & 1.000 (25C) & none & 2.040 & 2.040 & 0/200 \\
-Tongji & (a) no correction & 0.599 & 0.128 (Tongji3) & none & 0.264 & 1.073 & 0/300 \\
-Tongji & (i) bias correction & 0.889 & 0.742 (Tongji1) & none & 0.264 & 0.374 & 0/300 \\
-Tongji & (iii) honest recal. & 0.930 & 0.894 (Tongji1) & none & 0.281 & 0.351 & 0/300 \\
-Tongji & (iv) batch-effect conformal & 1.000 & 0.999 (Tongji1) & none & 0.625 & 0.625 & 0/300 \\
-ZN-coin & (a) no correction & 0.891 & 0.796 (package2) & package1 $\infty$ & $\infty$ & $\infty$ & 100/300 \\
-ZN-coin & (i) bias correction & 0.900 & 0.816 (package2) & package1 $\infty$ & $\infty$ & $\infty$ & 100/300 \\
-ZN-coin & (iii) honest recal. & 0.920 & 0.836 (package2) & none & 0.791 & 0.984 & 0/300 \\
-ZN-coin & (iv) batch-effect conformal & 1.000 & 1.000 (package1) & none & 1.608 & 1.608 & 0/300 \\
+\multicolumn{6}{@{}l}{\textbf{Panel A. MATR (development)}} \\
+(a) no correction & 0.492 & 0.146 (b2) & 0.221 & 0.830 & 0/400 \\
+(i) bias correction & 0.853 & 0.750 (b3) & 0.221 & 0.341 & 0/400 \\
+(ii) in-sample recal. & 0.872 & 0.786 (b3) & 0.229 & 0.331 & 0/400 \\
+(iii) honest recal. & 0.887 & 0.806 (b3) & 0.237 & 0.325 & 0/400 \\
+(iv) batch-effect conformal & 0.982 & 0.958 (b1) & 0.356 & 0.364 & 0/400 \\
+(v) weighted split conformal & 0.959† & 0.913 (b1)† & $\infty$ & $\infty$ & \begin{tabular}[t]{@{}r@{}}710/805 cells\\(88\%)\end{tabular} \\
+(vi) refit & 0.821 & 0.734 (b4) & 0.218 & 0.389 & 0/400 \\
+(vi-w) refit, weight 5 & 0.828 & 0.720 (b4) & 0.217 & 0.377 & 0/400 \\
+\midrule
+\multicolumn{6}{@{}l}{\textbf{Panel B. Confirmation datasets}} \\
+\multicolumn{6}{@{}l}{\textit{SNL}} \\
+(a) no correction & $\infty$ (all groups) & $\infty$ & $\infty$ & $\infty$ & \begin{tabular}[t]{@{}r@{}}200/200\\(25C, 35C)\end{tabular} \\
+(i) bias correction & $\infty$ (all groups) & $\infty$ & $\infty$ & $\infty$ & \begin{tabular}[t]{@{}r@{}}200/200\\(25C, 35C)\end{tabular} \\
+(iii) honest recal. & 0.884 & 0.876 (25C) & 0.846 & 1.117 & 0/200 \\
+(iv) batch-effect conformal & 1.000 & 1.000 (25C) & 2.040 & 2.040 & 0/200 \\
+\addlinespace[3pt]
+\multicolumn{6}{@{}l}{\textit{Tongji}} \\
+(a) no correction & 0.599 & 0.128 (Tongji3) & 0.264 & 1.073 & 0/300 \\
+(i) bias correction & 0.889 & 0.742 (Tongji1) & 0.264 & 0.374 & 0/300 \\
+(iii) honest recal. & 0.930 & 0.894 (Tongji1) & 0.281 & 0.351 & 0/300 \\
+(iv) batch-effect conformal & 1.000 & 0.999 (Tongji1) & 0.625 & 0.625 & 0/300 \\
+\addlinespace[3pt]
+\multicolumn{6}{@{}l}{\textit{ZN-coin}} \\
+(a) no correction & 0.891 & 0.796 (package2) & $\infty$ & $\infty$ & \begin{tabular}[t]{@{}r@{}}100/300\\(package1)\end{tabular} \\
+(i) bias correction & 0.900 & 0.816 (package2) & $\infty$ & $\infty$ & \begin{tabular}[t]{@{}r@{}}100/300\\(package1)\end{tabular} \\
+(iii) honest recal. & 0.920 & 0.836 (package2) & 0.791 & 0.984 & 0/300 \\
+(iv) batch-effect conformal & 1.000 & 1.000 (package1) & 1.608 & 1.608 & 0/300 \\
 \bottomrule
-\end{tabular}
-\par\smallskip\footnotesize Coverage means and minima are unweighted over held-out groups whose intervals are finite; groups whose intervals are infinite in every run (calibration n $<$ 9) are shown as $\infty$ and excluded. 6 group-method entries were excluded in total: SNL (a) and (i) 2 of 2 groups each, ZN-coin (a) and (i) 1 of 3 groups each (package1); none in MATR or Tongji. Width and Winkler are $\infty$ when any group is infinite. (ii) was not run in the confirmatory protocol. (v), (vi) and (vi-w) were added in R4 on the same draws as R3. †(v) gives infinite intervals for individual cells; these are counted as covering, and its width and Winkler score are therefore infinite. Over finite intervals only, its coverage is 0.485 (b1), 0.833 (b3), 0.429 (b4), with no finite interval in b2. (v) uses no labelled cells, so it is evaluated on all in-range cells of the held-out batch, with 5 runs per batch.
-\end{sidewaystable}
+\end{tabularx}
+\par\smallskip\noindent
+\begin{minipage}{\linewidth}\footnotesize Mean coverage: mean over held-out groups with finite intervals. Worst group: lowest coverage of a held-out group with finite intervals (group in parentheses). Mean width: in log10 units. Infinite intervals: infinite intervals among all group runs (for (v), among cells), with the groups whose intervals are infinite in parentheses. Coverage means and minima are unweighted over held-out groups whose intervals are finite; groups whose intervals are infinite in every run (calibration n $<$ 9) are shown as $\infty$ and excluded. 6 group-method entries were excluded in total: SNL (a) and (i) 2 of 2 groups each, ZN-coin (a) and (i) 1 of 3 groups each (package1); none in MATR or Tongji. Width and Winkler are $\infty$ when any group is infinite. (ii) was not run in the confirmatory protocol. (v), (vi) and (vi-w) were added in R4 on the same draws as R3. †(v) gives infinite intervals for individual cells; these are counted as covering, and its width and Winkler score are therefore infinite. Share of cells with infinite (v) intervals: b1 83\%, b2 100\%, b3 76\%, b4 94\%. Over finite intervals only, its coverage is 0.485 (b1), 0.833 (b3), 0.429 (b4), with no finite interval in b2. (v) uses no labelled cells, so it is evaluated on all in-range cells of the held-out batch, with 5 runs per batch.\end{minipage}
+\end{table}

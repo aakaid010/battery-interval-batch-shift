@@ -1,12 +1,22 @@
-\begin{sidewaystable}
-\centering
-\small
-\caption{Inventory of the 15 BatteryLife datasets not used before, screened for the second confirmatory test.}
-\label{tab:tabS1_c2_inventory}
-\begin{tabular}{p{3.2cm}p{4.2cm}rrp{11.5cm}}
+\begin{landscape}
+\footnotesize
+\begin{xltabular}{\linewidth}{@{}>{\raggedright\arraybackslash\hsize=0.586\hsize}X>{\raggedright\arraybackslash\hsize=0.828\hsize}X>{\raggedleft\arraybackslash\hsize=0.207\hsize}X>{\raggedleft\arraybackslash\hsize=0.345\hsize}X>{\raggedright\arraybackslash\hsize=3.034\hsize}X@{}}
+\caption{Inventory of the 15 BatteryLife datasets not used before, screened for the second confirmatory test.}\label{tab:tabS1_c2_inventory}\\
 \toprule
-dataset & chemistry / format & cells & download (GB) & grouping variables: cells per group \\
+Dataset & Chemistry / format & Cells & \begin{tabular}[b]{@{}r@{}}Download\\(GB)\end{tabular} & Grouping variables: cells per group \\
 \midrule
+\endfirsthead
+\multicolumn{5}{@{}l}{\tablename~\thetable{} (continued)}\\[2pt]
+\toprule
+Dataset & Chemistry / format & Cells & \begin{tabular}[b]{@{}r@{}}Download\\(GB)\end{tabular} & Grouping variables: cells per group \\
+\midrule
+\endhead
+\midrule
+\multicolumn{5}{r@{}}{\footnotesize (continued on next page)}\\
+\endfoot
+\bottomrule
+\multicolumn{5}{@{}p{\linewidth}@{}}{\rule{0pt}{12pt}Counts come from dataset metadata, README files and file names only; no cell data or cycle-life values were opened. Already used and excluded: MATR, SNL, Tongji and ZN-coin. Selection rule: at least three groups of at least 20 cells under one grouping variable, total download at most 4 GB. No dataset qualified; the maximum was two groups (MICH, Farasis). Undocumented: a file-name index whose meaning is not documented, not treated as a grouping.}\\
+\endlastfoot
 MICH & NMC111/graphite pouch, 2.36 Ah & 40 & 0.120 & temperature: 25C 21 / 45C 19 ; formation: BL 20 / MC 20 ; temperature $\times$ formation: 25C-BL 11 / 25C-MC 10 / 45C-MC 10 / 45C-BL 9 ; protocol: 1-1C 40 \\
 Farasis (v12, Hugging Face only) & NMC811/graphite (PA, PB, PC) and NMC9/Si-C (PD), pouch & 123 & 120.8 & batch token: b1 73 / b2 31 / none (PD) 11 ; cell type: PC 79 / PA 19 / PB 14 / PD 11 ; type $\times$ batch: PC-b1 57 / PC-b2 22 / PD 11 / PB-b1 10 / PA-b3 8 / PA-b1 6 / PA-b2 5 / PB-b2 4 ; protocol token: CCCV 86 / none 30 / MP 5 / Driving 2 \\
 XJTU (v12) & NMC532 18650, 2 Ah & 55 & 1.452 & protocol "batch": 2 15 / 1 8 / 3 8 / 4 8 / 5 8 / 6 8 ; temperature: room temperature 55 \\
@@ -22,7 +32,5 @@ NA-ion & Na-ion 18650, 1.0 Ah & 64 & 0.289 & temperature: 25C 61 / 30C 3 ; curre
 CALB & Li-ion, industrial & 27 & 0.013 & temperature: 35C 14 / 0C 8 / 45C 3 / 25C 2 \\
 MICH\_EXP & NMC111 pouch, 5 Ah & 18 & 0.068 & temperature: 25C 6 / −5C 6 / 45C 6 ; protocol (SOC window $\times$ rate): 6 protocols $\times$ 3 \\
 UL\_PUR & NCA 18650, 3.4 Ah & 10 & 0.006 & test-condition token: NA 4 / EX 3 / OV 3 ; N-index: N20 4 / N10 3 / N15 3 ; temperature: 23C 10 \\
-\bottomrule
-\end{tabular}
-\par\smallskip\footnotesize Counts come from dataset metadata, README files and file names only; no cell data or cycle-life values were opened. Already used and excluded: MATR, SNL, Tongji and ZN-coin. Selection rule: at least three groups of at least 20 cells under one grouping variable, total download at most 4 GB. No dataset qualified; the maximum was two groups (MICH, Farasis). Undocumented: a file-name index whose meaning is not documented, not treated as a grouping.
-\end{sidewaystable}
+\end{xltabular}
+\end{landscape}

@@ -5,7 +5,7 @@ Rebuilt on 2026-12-13 from the shortened `paper/draft/*.md` by `paper/build_tex.
 The draft text is converted mechanically. No scientific text was written, rewritten, shortened or added. Everything below is left for the author.
 
 **Size:**
-- main.pdf: 31 pages; supplementary.pdf: 6 pages.
+- main.pdf: 31 pages; supplementary.pdf: 7 pages (Table S2 now runs over two pages).
 - Main text, Introduction to Conclusion: 4,409 words. This counts the draft paragraphs and lists; headings, the feature table, captions, the abstract and the drafting checklist are excluded.
 - Abstract: 242 words (counted by whitespace).
 
@@ -43,6 +43,11 @@ Plain URLs in the draft text (§3.3) are set with `\url`, so they break at the m
 - [ ] Per-dataset feature lists for the confirmation sets (docs/inventory\_confirmatory.md).
 - [ ] The confirmatory end-of-life tolerance of 80.45% of nominal: confirm the wording against docs/protocol\_confirmatory.md.
 - [ ] Whether the S3 analysis used the same calibration fraction and seeds as S1 and S2.
+  - **Checked in the code: yes** (src/evaluate.py, used for the pilot and R1).
+  - S1, S2 and S3 run through one loop, so each gets the same 25% calibration fraction (`ncal = round(0.25 * len(tr))`), seeds 0–4 (`SEEDS = range(5)`) and model seeds.
+  - results/per\_cell\_runs.csv confirms seeds 0–4 for each split.
+  - The calibration draws differ between instances (random-generator seed `1000 * instance + seed`), but the procedure is identical.
+  - S1 uses a 70/30 train/test split; S2 and S3 hold out a whole batch or cluster.
 - [ ] Code and data availability statement with the GitHub link and Zenodo DOI.
 
 **Done but still unticked in the draft:**
@@ -74,22 +79,23 @@ The draft header lines (document titles, the date/author line and the one-line n
    main.tex cites them as plain text ("Supplementary Table~S2"), because they are in another document. build\_tex.py checks that every S-number cited exists and that every supplementary exhibit is cited. supplementary.tex holds only the five exhibits, with no text of its own apart from the heading "Supplementary material".
 3. **Typesetting of feature names.** Feature identifiers (log\_var\_dQ, Q2, Qmax\_minus\_Q2, T\_max, …) are kept as plain text, because they are code names. Set them in `\texttt` if preferred.
 4. **§6.4 and Table S1, Farasis download size.** The text says 121 GB and Table S1 says 120.8 GB. They agree after rounding.
-5. **Table S2 (gates) has no R4 rows.** Its caption covers the pilot, R1–R3 and the confirmatory test. R4 appears in Fig. 1 and Table 3.
-6. **Fig. 1 has eight rows**, but §3.3 says "six rounds" and then describes R5 and C2 separately. This is consistent, but readers may count eight boxes.
+5. **Resolved: Table S2 (gates) now has the R4 comparison.** See section 5.
+6. **Resolved by the draft edit: Fig. 1 has eight rows.** §3.3 now says that Fig. 1 also shows R5 and the second confirmatory test, which was not run.
 7. **§6.1, "0.977–0.996 over k = 1–8".** This is correct (results/r3/r3\_summary.csv), but no exhibit shows k = 8.
 8. **Feature-list sentence:** build\_tex.py no longer holds its own version; the draft's own wording is printed.
 
-## 5. Changes made in this build (2026-12-13, shortened drafts)
+## 5. Changes made in this build (2026-12-13, R4 in Table S2)
 
-- **Drafts:** the shortened drafts (5,171 words in the three files, down from 7,419) were converted verbatim.
-- **Main text:**
-  - Figs. 1, 2, 3, 4, 6 and 8 (printed 1–6);
-  - Tables 1, F and 3 (printed 1–3).
-- **Supplementary Material:** a new document, `supplementary.tex` and `supplementary.pdf`, with Tables S1–S3 and Figs. S1–S2. main.tex no longer contains any supplementary material.
-- **build\_tex.py:**
-  - the [list per dataset ...] and [add GitHub and Zenodo DOI] handling was removed;
-  - URLs in the text are typeset with `\url`.
-- **overleaf.zip:** now includes supplementary.tex and the supplementary exhibits.
+- **Table S2 (gates):** the R4 comparison is added, from results/r4/r4\_report.md ("Verdict under both readings").
+  - **Criterion 1, reading A** (worst-batch coverage, finite intervals only, the pre-registered rule): (iii) 0.806 (b3); (v) has no finite interval in b2; (vi) 0.734 (b4); (vi-w) 0.721 (b4). Met.
+  - **Criterion 2** (lowest mean Winkler among methods with mean coverage in [0.85, 0.95]): only (iii) is in the band (0.887; Winkler 0.325). Met.
+  - **Reading A verdict:** HOLDS.
+  - **Criterion 1, reading B** (infinite intervals count as covering; not pre-registered): (iii) 0.806, (v) 0.913, (vi) 0.734, (vi-w) 0.720. Not met.
+  - **Reading B verdict:** DOES NOT HOLD.
+  - **How the values were produced:** make\_exhibits.py recomputes them from results/r4/r4\_summary.csv and asserts them against the recorded values and both verdicts in r4\_report.md.
+  - **Caption:** now "... the confirmatory test and the R4 comparison". The notes define readings A and B.
+- **Table S2 layout:** wrapped columns. The table continues on a second page ("Table S2 (continued)") from the confirmatory rows on, because at one page it had to be shrunk until it was unreadable.
+- **Draft edit:** §3.3 (the Fig. 1 contents) was converted verbatim.
 
 ## 6. References (refs.bib)
 

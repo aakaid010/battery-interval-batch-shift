@@ -477,23 +477,28 @@ def tex_escape(s):
     return s
 
 
-def write_table(name, df, caption, notes="", env="table", colspec=None):
-    """caption: one descriptive sentence; notes: printed under the table. env 'sidewaystable' for wide tables."""
+def write_table(name, df, caption, notes="", env="table", colspec=None, split_at=None):
+    """caption: one descriptive sentence; notes: printed under the table. env 'sidewaystable' for wide tables.
+    split_at: row index where the LaTeX table continues in a second float ("(continued)", same number)."""
     assert "results/" not in caption + notes and "docs/" not in caption + notes, name  # no repository paths
     md = [f"**{caption}**", "", "| " + " | ".join(df.columns) + " |", "|" + "---|" * len(df.columns)]
     md += ["| " + " | ".join(str(v) for v in r) + " |" for r in df.itertuples(index=False)]
     if notes:
         md += ["", notes]
     (TAB / f"{name}.md").write_text("\n".join(md) + "\n", encoding="utf-8")
-    tex = [rf"\begin{{{env}}}" + ("[t]" if env == "table" else ""), r"\centering", r"\small",
-           rf"\caption{{{tex_escape(caption)}}}",
-           rf"\label{{tab:{name}}}", r"\begin{tabular}{" + (colspec or "l" * len(df.columns)) + "}", r"\toprule",
-           " & ".join(tex_escape(c) for c in df.columns) + r" \\", r"\midrule"]
-    tex += [" & ".join(tex_escape(v) for v in r) + r" \\" for r in df.itertuples(index=False)]
-    tex += [r"\bottomrule", r"\end{tabular}"]
-    if notes:
-        tex += [rf"\par\smallskip\footnotesize {tex_escape(notes)}"]
-    tex += [rf"\end{{{env}}}"]
+    rows = [" & ".join(tex_escape(v) for v in r) + r" \\" for r in df.itertuples(index=False)]
+    parts = [rows] if split_at is None else [rows[:split_at], rows[split_at:]]
+    tex = []
+    for j, part in enumerate(parts):
+        cap = [rf"\caption{{{tex_escape(caption)}}}", rf"\label{{tab:{name}}}"] if j == 0 else \
+              [r"\addtocounter{table}{-1}", r"\edef\theHtable{\theHtable-continued}", r"\caption{(continued)}"]
+        tex += [rf"\begin{{{env}}}" + ("[t]" if env == "table" else ""), r"\centering", r"\small", *cap,
+                r"\begin{tabular}{" + (colspec or "l" * len(df.columns)) + "}", r"\toprule",
+                " & ".join(tex_escape(c) for c in df.columns) + r" \\", r"\midrule", *part,
+                r"\bottomrule", r"\end{tabular}"]
+        if notes and j == len(parts) - 1:
+            tex += [rf"\par\smallskip\footnotesize {tex_escape(notes)}"]
+        tex += [rf"\end{{{env}}}"]
     (TAB / f"{name}.tex").write_text("\n".join(tex) + "\n", encoding="utf-8")
 
 
@@ -574,15 +579,60 @@ def table_gates():
                "", f"gate {verdicts[d]}"]]
     R.append(["Conf. overall", "gate + (a) fails in >= 2 of 3 datasets", ">= 2", "1 (Tongji)", "no", ""])
     R.append(["Conf. overall", "verdict", "", "", "", "FAIL"])
+    R += r4_gate_rows()
     df = pd.DataFrame(R, columns=["round", "criterion", "threshold", "observed", "met", "verdict"])
-    write_table("tab2_gates", df, "Pre-registered gates of the pilot, rounds R1-R3 and the confirmatory test, "
-                "with the observed values and verdicts.",
+    write_table("tab2_gates", df, "Pre-registered gates of the pilot, rounds R1-R3, the confirmatory test and "
+                "the R4 comparison, with the observed values and verdicts.",
                 "Verdict rows give each round's outcome; criterion rows show only whether that criterion was met. "
                 "R2 and R3 gates required some k <= 5 to meet both criteria, so k rows marked no do not decide the verdict. "
                 "Coverage of nominal 90% intervals. Pilot and R1: split conformal (a), LightGBM. R2 and R3 means are "
                 "unweighted over the 4 held-out MATR batches, in-range cells. Confirmatory: leave-one-group-out, "
                 "in-range cells, means over evaluable groups; ∞, interval infinite in all runs (calibration n < 9), "
-                "counted as covered.", env="sidewaystable")
+                "counted as covered. R4: MATR, k = 5 ((v) uses no labels), means over the 4 held-out batches, "
+                "in-range cells; reading A is the pre-registered rule, under which criterion 1 uses finite intervals "
+                "only (pooled over each batch's runs); reading B, not pre-registered, counts infinite intervals as "
+                "covering.", env="sidewaystable",
+                colspec="@{}" + "".join(r">{\raggedright\arraybackslash}p{%s}" % w for w in
+                                        ["2.4cm", "5.4cm", "3.0cm", "8.0cm", "0.9cm", "2.6cm"]) + "@{}",
+                split_at=next(i for i, r in enumerate(R) if r[0].startswith("Conf.")))  # two pages
+
+
+R4_METHODS = [("iii_honest", "(iii)"), ("v_weighted", "(v)"), ("vi_refit", "(vi)"), ("vi_refit_w5", "(vi-w)")]
+
+
+def r4_gate_rows():
+    """R4 claim "(iii) is the best calibrated few-shot method" at k = 5, under both readings
+    (results/r4/r4_report.md, "Verdict under both readings"); values recomputed from r4_summary.csv."""
+    fin, raw, cov, wink = {}, {}, {}, {}
+    for m, lab in R4_METHODS:
+        s = r4_k5(m)
+        f = s.n_finite_covered / s.n_finite.where(s.n_finite > 0)
+        fin[lab] = None if f.isna().any() else (f.min(), f.idxmin())
+        raw[lab] = (s.coverage.min(), s.coverage.idxmin())
+        cov[lab], wink[lab] = s.coverage.mean(), s.winkler.mean()
+    # recorded values (r4_report.md)
+    close(fin["(iii)"][0], 0.806); close(fin["(vi)"][0], 0.734); close(fin["(vi-w)"][0], 0.721)
+    assert fin["(v)"] is None and (r4_k5("v_weighted").n_finite == 0).loc["b2"]
+    close(raw["(v)"][0], 0.913); close(raw["(vi-w)"][0], 0.720); close(wink["(iii)"], 0.325)
+    rec = {r[0].strip("*").split(")")[0] + ")": r for r in md_rows(RES / "r4" / "r4_report.md", "## Verdict under both readings")}
+    assert "HOLDS" in rec["(A)"][-1] and "DOES NOT HOLD" in rec["(B)"][-1], rec
+    band = [lab for lab in cov if 0.85 <= cov[lab] <= 0.95]
+    assert band == ["(iii)"], band
+    c1 = all(fin[l] is None or fin[l][0] <= fin["(iii)"][0] for l in fin)
+    c1b = all(raw[l][0] <= raw["(iii)"][0] for l in raw)
+    assert c1 and not c1b
+    fmt = lambda d, l: "no finite interval in b2" if d[l] is None else f"{d[l][0]:.3f} ({d[l][1]})"
+    return [
+        ["R4", "criterion 1, reading A: worst-batch coverage, finite intervals only, k = 5",
+         "(iii) highest of (iii), (v), (vi), (vi-w)", "; ".join(f"{l} {fmt(fin, l)}" for l in fin), "yes", ""],
+        ["R4", "criterion 2: mean Winkler among methods with mean coverage in [0.85, 0.95]", "(iii) lowest",
+         f"in band: (iii) only ({cov['(iii)']:.3f}; Winkler {wink['(iii)']:.3f}); outside: "
+         + ", ".join(f"{l} {cov[l]:.3f}" for l in cov if l != "(iii)"), "yes", ""],
+        ["R4", "verdict, reading A (pre-registered)", "", "criteria 1 and 2 met", "", "HOLDS"],
+        ["R4", "criterion 1, reading B: worst-batch coverage, infinite intervals count as covering",
+         "(iii) highest of (iii), (v), (vi), (vi-w)", "; ".join(f"{l} {fmt(raw, l)}" for l in raw), "no", ""],
+        ["R4", "verdict, reading B (not pre-registered)", "", "criterion 1 not met; criterion 2 met", "",
+         "DOES NOT HOLD"]]
 
 
 def table_methods():

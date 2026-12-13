@@ -1,4 +1,4 @@
-**Pre-registered gates of the pilot, rounds R1-R3 and the confirmatory test, with the observed values and verdicts.**
+**Pre-registered gates of the pilot, rounds R1-R3, the confirmatory test and the R4 comparison, with the observed values and verdicts.**
 
 | round | criterion | threshold | observed | met | verdict |
 |---|---|---|---|---|---|
@@ -35,5 +35,10 @@
 | Conf. ZN-coin | verdict |  | criteria met: 1, 2; not met: 3; (a) fails |  | gate FAIL |
 | Conf. overall | gate + (a) fails in >= 2 of 3 datasets | >= 2 | 1 (Tongji) | no |  |
 | Conf. overall | verdict |  |  |  | FAIL |
+| R4 | criterion 1, reading A: worst-batch coverage, finite intervals only, k = 5 | (iii) highest of (iii), (v), (vi), (vi-w) | (iii) 0.806 (b3); (v) no finite interval in b2; (vi) 0.734 (b4); (vi-w) 0.721 (b4) | yes |  |
+| R4 | criterion 2: mean Winkler among methods with mean coverage in [0.85, 0.95] | (iii) lowest | in band: (iii) only (0.887; Winkler 0.325); outside: (v) 0.959, (vi) 0.821, (vi-w) 0.828 | yes |  |
+| R4 | verdict, reading A (pre-registered) |  | criteria 1 and 2 met |  | HOLDS |
+| R4 | criterion 1, reading B: worst-batch coverage, infinite intervals count as covering | (iii) highest of (iii), (v), (vi), (vi-w) | (iii) 0.806 (b3); (v) 0.913 (b1); (vi) 0.734 (b4); (vi-w) 0.720 (b4) | no |  |
+| R4 | verdict, reading B (not pre-registered) |  | criterion 1 not met; criterion 2 met |  | DOES NOT HOLD |
 
-Verdict rows give each round's outcome; criterion rows show only whether that criterion was met. R2 and R3 gates required some k <= 5 to meet both criteria, so k rows marked no do not decide the verdict. Coverage of nominal 90% intervals. Pilot and R1: split conformal (a), LightGBM. R2 and R3 means are unweighted over the 4 held-out MATR batches, in-range cells. Confirmatory: leave-one-group-out, in-range cells, means over evaluable groups; ∞, interval infinite in all runs (calibration n < 9), counted as covered.
+Verdict rows give each round's outcome; criterion rows show only whether that criterion was met. R2 and R3 gates required some k <= 5 to meet both criteria, so k rows marked no do not decide the verdict. Coverage of nominal 90% intervals. Pilot and R1: split conformal (a), LightGBM. R2 and R3 means are unweighted over the 4 held-out MATR batches, in-range cells. Confirmatory: leave-one-group-out, in-range cells, means over evaluable groups; ∞, interval infinite in all runs (calibration n < 9), counted as covered. R4: MATR, k = 5 ((v) uses no labels), means over the 4 held-out batches, in-range cells; reading A is the pre-registered rule, under which criterion 1 uses finite intervals only (pooled over each batch's runs); reading B, not pre-registered, counts infinite intervals as covering.

@@ -1,9 +1,9 @@
 \begin{sidewaystable}
 \centering
 \small
-\caption{Pre-registered gates of the pilot, rounds R1-R3 and the confirmatory test, with the observed values and verdicts.}
+\caption{Pre-registered gates of the pilot, rounds R1-R3, the confirmatory test and the R4 comparison, with the observed values and verdicts.}
 \label{tab:tab2_gates}
-\begin{tabular}{llllll}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.4cm}>{\raggedright\arraybackslash}p{5.4cm}>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{8.0cm}>{\raggedright\arraybackslash}p{0.9cm}>{\raggedright\arraybackslash}p{2.6cm}@{}}
 \toprule
 round & criterion & threshold & observed & met & verdict \\
 \midrule
@@ -23,6 +23,19 @@ R3 & (iv), k = 2: mean; min batch & $\ge$ 0.85; $\ge$ 0.80 & 0.985; 0.961 (b1) &
 R3 & (iv), k = 3: mean; min batch & $\ge$ 0.85; $\ge$ 0.80 & 0.987; 0.974 (b1) & yes &  \\
 R3 & (iv), k = 5: mean; min batch & $\ge$ 0.85; $\ge$ 0.80 & 0.982; 0.958 (b1) & yes &  \\
 R3 & verdict &  & met at every k $\le$ 5, by over-coverage &  & VOID (addendum: gate had no upper bound) \\
+\bottomrule
+\end{tabular}
+\end{sidewaystable}
+\begin{sidewaystable}
+\centering
+\small
+\addtocounter{table}{-1}
+\edef\theHtable{\theHtable-continued}
+\caption{(continued)}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.4cm}>{\raggedright\arraybackslash}p{5.4cm}>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{8.0cm}>{\raggedright\arraybackslash}p{0.9cm}>{\raggedright\arraybackslash}p{2.6cm}@{}}
+\toprule
+round & criterion & threshold & observed & met & verdict \\
+\midrule
 Conf. SNL & (iii) mean coverage, k = 5 & 0.85-0.95 & 0.884 & yes &  \\
 Conf. SNL & (iii) every group & $\ge$ 0.80 & min 0.876 & yes &  \\
 Conf. SNL & width (iii) / width (a) & $\le$ 1.3 & $\infty$ (a) infinite & no &  \\
@@ -40,7 +53,12 @@ Conf. ZN-coin & (a) fails: some group $<$ 0.80 & required & package1 1.000 ($\in
 Conf. ZN-coin & verdict &  & criteria met: 1, 2; not met: 3; (a) fails &  & gate FAIL \\
 Conf. overall & gate + (a) fails in $\ge$ 2 of 3 datasets & $\ge$ 2 & 1 (Tongji) & no &  \\
 Conf. overall & verdict &  &  &  & FAIL \\
+R4 & criterion 1, reading A: worst-batch coverage, finite intervals only, k = 5 & (iii) highest of (iii), (v), (vi), (vi-w) & (iii) 0.806 (b3); (v) no finite interval in b2; (vi) 0.734 (b4); (vi-w) 0.721 (b4) & yes &  \\
+R4 & criterion 2: mean Winkler among methods with mean coverage in [0.85, 0.95] & (iii) lowest & in band: (iii) only (0.887; Winkler 0.325); outside: (v) 0.959, (vi) 0.821, (vi-w) 0.828 & yes &  \\
+R4 & verdict, reading A (pre-registered) &  & criteria 1 and 2 met &  & HOLDS \\
+R4 & criterion 1, reading B: worst-batch coverage, infinite intervals count as covering & (iii) highest of (iii), (v), (vi), (vi-w) & (iii) 0.806 (b3); (v) 0.913 (b1); (vi) 0.734 (b4); (vi-w) 0.720 (b4) & no &  \\
+R4 & verdict, reading B (not pre-registered) &  & criterion 1 not met; criterion 2 met &  & DOES NOT HOLD \\
 \bottomrule
 \end{tabular}
-\par\smallskip\footnotesize Verdict rows give each round's outcome; criterion rows show only whether that criterion was met. R2 and R3 gates required some k $\le$ 5 to meet both criteria, so k rows marked no do not decide the verdict. Coverage of nominal 90\% intervals. Pilot and R1: split conformal (a), LightGBM. R2 and R3 means are unweighted over the 4 held-out MATR batches, in-range cells. Confirmatory: leave-one-group-out, in-range cells, means over evaluable groups; $\infty$, interval infinite in all runs (calibration n $<$ 9), counted as covered.
+\par\smallskip\footnotesize Verdict rows give each round's outcome; criterion rows show only whether that criterion was met. R2 and R3 gates required some k $\le$ 5 to meet both criteria, so k rows marked no do not decide the verdict. Coverage of nominal 90\% intervals. Pilot and R1: split conformal (a), LightGBM. R2 and R3 means are unweighted over the 4 held-out MATR batches, in-range cells. Confirmatory: leave-one-group-out, in-range cells, means over evaluable groups; $\infty$, interval infinite in all runs (calibration n $<$ 9), counted as covered. R4: MATR, k = 5 ((v) uses no labels), means over the 4 held-out batches, in-range cells; reading A is the pre-registered rule, under which criterion 1 uses finite intervals only (pooled over each batch's runs); reading B, not pre-registered, counts infinite intervals as covering.
 \end{sidewaystable}

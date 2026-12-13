@@ -1,4 +1,5 @@
-"""Mechanical Markdown -> LaTeX conversion of paper/draft/*.md into paper/overleaf/main.tex.
+"""Mechanical Markdown -> LaTeX conversion of paper/draft/*.md into paper/overleaf/main.tex,
+plus the separate Supplementary Material document paper/overleaf/supplementary.tex.
 
 Text is carried over verbatim: only escaping, markup conversion (including inline maths for
 symbols such as log10, S_src and Qd), citation commands, cross-references and red marker
@@ -22,12 +23,16 @@ TITLE = ("Conformal intervals for battery cycle-life prediction fail under batch
 
 # ---------------------------------------------------------------- exhibits
 CAPTIONS = {int(k): v for k, v in json.loads((PAPER / "figures" / "captions.json").read_text(encoding="utf-8")).items()}
+# Main-text exhibits. The drafts' own numbers only identify which exhibit is meant; LaTeX
+# numbers figures and tables in order of first citation.
 FIGFILES = {1: "fig1_design", 2: "fig2_coverage_by_split", 3: "fig3_miscentring", 4: "fig4_coverage_vs_k",
-            5: "fig5_coverage_vs_width", 6: "fig6_confirmatory", 7: "fig7_offset_coverage", 8: "fig8_power"}
-FIGWIDTH = {5: "0.6\\textwidth", 7: "0.6\\textwidth", 8: "0.9\\textwidth"}
-# Draft table numbers -> table files. LaTeX numbers tables in order of first citation; the
-# drafts' own numbers only identify which table is meant.
-TABFILES = {1: "tab1_datasets", 2: "tab2_gates", 3: "tab3_methods_k5", 4: "tab4_gpr_vs_split"}
+            6: "fig6_confirmatory", 8: "fig8_power"}
+FIGWIDTH = {5: "0.6\\textwidth", 7: "0.6\\textwidth", 8: "0.9\\textwidth"}  # keyed by exhibit number (5, 7: supplement)
+TABFILES = {1: "tab1_datasets", 3: "tab3_methods_k5"}
+# Supplementary Material (separate document); the drafts cite these by their fixed S-numbers.
+# (S-number, file, exhibit number for captions.json / FIGWIDTH)
+SUPP_TABLES = [(1, "tabS1_c2_inventory"), (2, "tab2_gates"), (3, "tab4_gpr_vs_split")]
+SUPP_FIGS = [(1, "fig5_coverage_vs_width", 5), (2, "fig7_offset_coverage", 7)]
 FEATURE_CAPTION = "Features computed for each cell from cycles 1\u2013100."
 
 # ---------------------------------------------------------------- citations
@@ -39,18 +44,12 @@ MARKER_CITES = {
     "cite Tibshirani et al. 2019; Barber et al. 2023": "tibshirani2019,barber2023",
     "cite Vovk": "vovk2005",
 }
-# Markers the investigator asked to resolve: replaced in full, no red text left. The
-# replacement for [list per dataset ...] is a sentence the investigator asked for, built
-# from results/conf/*/features.json (the file the draft names has no feature lists).
+# Markers the investigator asked to resolve: replaced in full, no red text left. (The
+# [list per dataset ...] and [add GitHub and Zenodo DOI] markers are gone from the drafts,
+# which now state the feature lists, URL and DOI themselves; any other marker stays red.)
 MARKER_RESOLVED = {
     'cite Hu et al. 2020, Joule, "Battery lifetime prognostics"; Sulzer et al. 2021, Joule':
         r"\citep{hu2020,sulzer2021}",
-    "add GitHub and Zenodo DOI":
-        r"(\url{https://github.com/aakaid010/battery-interval-batch-shift};"
-        r" \href{https://doi.org/10.5281/zenodo.25140204}{doi:10.5281/zenodo.25140204})",
-    "list per dataset from docs/inventory_confirmatory.md":
-        r"(SNL: the capacity-fade, charging and temperature features of Table~\ref{tab:features}, 10 in all;"
-        r" Tongji and ZN-coin: the capacity-fade and charging features, 7 in all)",
 }
 HIGHLIGHTS = [  # verbatim from the investigator; at most 85 characters each (checked below)
     "Random-split validation hides a coverage failure in battery-life intervals",
@@ -96,6 +95,20 @@ resolved = []     # markers replaced as instructed
 cite_uses = []    # citations inserted, for the report
 math_uses = {}    # converted symbol -> count, for the report
 current_section = ""
+
+
+supp_cited = set()
+
+
+def supp_check(kind, n):
+    nums = [k for k, *_ in (SUPP_TABLES if kind == "Table" else SUPP_FIGS)]
+    assert n in nums, f"Supplementary {kind} S{n} does not exist"
+    supp_cited.add(f"{kind} S{n}")
+
+
+def main_fig(n):
+    assert n in FIGFILES, f"Fig. {n} is not a main-text figure (moved to the supplement?)"
+    return n
 
 
 def esc(s):
@@ -144,8 +157,12 @@ def inline(s):
     s = MATH_SYM_RE.sub(lambda m: mathhold(m.group(1), "$" + MATH_SYMBOLS[m.group(1)] + "$"), s)
     s = re.sub(r"\blog10\b", lambda m: mathhold("log10", r"$\log_{10}$"), s)
     s = re.sub(r"\bQd\b", lambda m: mathhold("Qd", r"$Q_\mathrm{d}$"), s)
-    s = re.sub(r"\bFig\. (\d)", lambda m: hold(r"Fig.~\ref{fig:" + m.group(1) + "}"), s)
-    s = re.sub(r"\bSupplementary Table S1\b", lambda m: hold(r"Supplementary Table~\ref{tab:tabS1_c2_inventory}"), s)
+    # URLs typeset with \url so they can break at the margin (trailing punctuation stays text)
+    s = re.sub(r"https?://[^\s)]*[^\s).,;:]", lambda m: hold(r"\url{" + m.group(0) + "}"), s)
+    # Supplementary exhibits live in another document: fixed S-numbers, plain text
+    s = re.sub(r"\bSupplementary (Table|Fig\.) S(\d)\b", lambda m: (
+        supp_check(m.group(1), int(m.group(2))), hold("Supplementary " + m.group(1) + "~S" + m.group(2)))[1], s)
+    s = re.sub(r"\bFig\. (\d)", lambda m: hold(r"Fig.~\ref{fig:" + str(main_fig(int(m.group(1)))) + "}"), s)
     s = re.sub(r"\bTable F\b", lambda m: hold(r"Table~\ref{tab:features}"), s)
     s = re.sub(r"\bTable (\d)", lambda m: hold(r"Table~\ref{tab:" + TABFILES[int(m.group(1))] + "}"), s)
     s = re.sub(r"\bSection (\d(?:\.\d)?)", lambda m: hold(r"Section~\ref{sec:" + m.group(1) + "}"), s)
@@ -343,11 +360,9 @@ preamble = r"""\documentclass[preprint,review,12pt,authoryear]{elsarticle}
 \setlength{\emergencystretch}{3em}
 
 \journal{""" + JOURNAL + r"""}
+"""
 
-\begin{document}
-
-\begin{frontmatter}
-
+title_author = r"""
 \title{""" + TITLE + r"""}
 
 \author[cuet]{Kazi Ahsan Ahmed Akaid\corref{cor1}\,\orcidlink{0009-0004-2553-1243}}
@@ -363,7 +378,9 @@ preamble = r"""\documentclass[preprint,review,12pt,authoryear]{elsarticle}
 % \affiliation[aff2]{organization={Department, University},
 %             city={City},
 %             country={Country}}
+"""
 
+main_front = r"""
 % Highlights: 3-5 bullets, at most 85 characters each (including spaces)
 \begin{highlights}
 """ + "\n".join(r"\item " + inline(h) for h in HIGHLIGHTS) + r"""
@@ -394,29 +411,47 @@ Code repository: \url{https://github.com/aakaid010/battery-interval-batch-shift}
 \bibliographystyle{elsarticle-harv}
 \bibliography{refs}
 
-\clearpage
-\section*{Supplementary material}
-\setcounter{table}{0}
-\renewcommand{\thetable}{S\arabic{table}}
-\renewcommand{\theHtable}{S\arabic{table}}
-\inputtable{tables/tabS1_c2_inventory}
-
 \end{document}
 """
 
-tex = (preamble + abstract_tex + "\n\\end{abstract}\n\n\\begin{keyword}\n" + keywords_tex +
+tex = (preamble + "\n\\begin{document}\n\n\\begin{frontmatter}\n" + title_author + main_front + abstract_tex + "\n\\end{abstract}\n\n\\begin{keyword}\n" + keywords_tex +
        "\n\\end{keyword}\n\n\\end{frontmatter}\n\n" + body + "\n" + backmatter)
 (OUT / "main.tex").write_text(tex, encoding="utf-8")
 
+# ---------------------------------------------------------------- supplementary material
+supp = [preamble, r"""
+\renewcommand{\thetable}{S\arabic{table}}
+\renewcommand{\theHtable}{S\arabic{table}}
+\renewcommand{\thefigure}{S\arabic{figure}}
+\renewcommand{\theHfigure}{S\arabic{figure}}
+
+\begin{document}
+
+\begin{frontmatter}
+""", title_author, r"""
+\end{frontmatter}
+
+\section*{Supplementary material}
+"""]
+for n, f in SUPP_TABLES:  # placed in S-number order, so LaTeX numbers them S1, S2, S3
+    supp.append(r"\inputtable{tables/" + f + "}\n\\clearpage\n")
+for n, f, k in SUPP_FIGS:
+    w = FIGWIDTH.get(k, r"\textwidth")
+    supp.append("\n".join([r"\begin{figure}[p]", r"\centering", rf"\includegraphics[width={w}]{{figures/{f}.pdf}}",
+                            r"\caption{" + inline(CAPTIONS[k]) + "}", rf"\label{{fig:S{n}}}", r"\end{figure}", r"\clearpage", ""]))
+supp.append("\n\\end{document}\n")
+(OUT / "supplementary.tex").write_text("".join(supp), encoding="utf-8")
+assert supp_cited == {f"Table S{n}" for n, _ in SUPP_TABLES} | {f"Fig. S{n}" for n, *_ in SUPP_FIGS}, supp_cited
+
 # copy exhibits into the Overleaf project
 (OUT / "figures").mkdir(exist_ok=True); (OUT / "tables").mkdir(exist_ok=True)
-for f in FIGFILES.values():
+for f in list(FIGFILES.values()) + [f for _, f, _ in SUPP_FIGS]:
     shutil.copy2(PAPER / "figures" / f"{f}.pdf", OUT / "figures" / f"{f}.pdf")
-for f in list(TABFILES.values()) + ["tabS1_c2_inventory"]:
+for f in list(TABFILES.values()) + [f for _, f in SUPP_TABLES]:
     shutil.copy2(PAPER / "tables" / f"{f}.tex", OUT / "tables" / f"{f}.tex")
 
 report = {"markers": markers, "resolved": resolved, "cites": cite_uses, "math": math_uses, "checklist": checklist,
-          "figs": sorted(placed_figs), "table_order": placed_tabs,
+          "figs": sorted(placed_figs), "table_order": placed_tabs, "supp_cited": sorted(supp_cited),
           "abstract_words": len(abstract_plain.split())}
 if len(sys.argv) > 1:
     Path(sys.argv[1]).write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")

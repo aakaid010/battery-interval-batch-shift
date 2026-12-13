@@ -1,0 +1,99 @@
+\documentclass[preprint,review,12pt,authoryear]{elsarticle}
+
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{adjustbox}
+\usepackage{rotating}
+\usepackage{newunicodechar}
+\usepackage{textcomp}
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
+\usepackage{xurl}  % lets the repository URL break at the margin
+\usepackage{orcidlink}
+
+% Unicode characters used verbatim in the draft text
+\newunicodechar{−}{\ensuremath{-}}
+\newunicodechar{ŷ}{\ensuremath{\hat{y}}}
+\newunicodechar{σ}{\ensuremath{\sigma}}
+\newunicodechar{α}{\ensuremath{\alpha}}
+\newunicodechar{δ}{\ensuremath{\delta}}
+\newunicodechar{Σ}{\ensuremath{\Sigma}}
+\newunicodechar{∈}{\ensuremath{\in}}
+\newunicodechar{≤}{\ensuremath{\le}}
+\newunicodechar{≥}{\ensuremath{\ge}}
+\newunicodechar{⌈}{\ensuremath{\lceil}}
+\newunicodechar{⌉}{\ensuremath{\rceil}}
+\newunicodechar{∞}{\ensuremath{\infty}}
+\newunicodechar{₄}{\ensuremath{_4}}
+\newunicodechar{²}{\ensuremath{^2}}
+\newunicodechar{†}{\textsuperscript{\textdagger}}
+
+% Open-item markers ([cite], [verify], ...) and placeholders stay visible in red; see TODO.md
+\newcommand{\mk}[1]{\textcolor{red}{#1}}
+
+% Tables are \input from tables/*.tex (written by make_exhibits.py); this wrapper sets single
+% spacing and shrinks a tabular that is larger than the space available.
+\newcommand{\inputtable}[1]{{%
+  \def\baselinestretch{1}\selectfont% single-spaced tables despite the review option
+  \let\origtabular\tabular\let\endorigtabular\endtabular
+  \renewenvironment{tabular}{\begin{adjustbox}{max totalsize={\linewidth}{0.92\textwidth}}\origtabular}{\endorigtabular\end{adjustbox}}%
+  \input{#1}}}
+
+% allow a little extra interword space so long file paths inside markers do not overrun the margin
+\setlength{\emergencystretch}{3em}
+
+\journal{Journal of Energy Storage}
+
+\renewcommand{\thetable}{S\arabic{table}}
+\renewcommand{\theHtable}{S\arabic{table}}
+\renewcommand{\thefigure}{S\arabic{figure}}
+\renewcommand{\theHfigure}{S\arabic{figure}}
+
+\begin{document}
+
+\begin{frontmatter}
+
+\title{Conformal intervals for battery cycle-life prediction fail under batch shift: a pre-registered study of few-shot recalibration}
+
+\author[cuet]{Kazi Ahsan Ahmed Akaid\corref{cor1}\,\orcidlink{0009-0004-2553-1243}}
+\ead{akaid0001@gmail.com}
+\cortext[cor1]{Corresponding author. ORCID: 0009-0004-2553-1243}
+\affiliation[cuet]{organization={Department of Mechanical Engineering, Chittagong University of Engineering \& Technology (CUET)},
+            city={Chattogram},
+            country={Bangladesh}}
+
+% ---- Second author (placeholder) ----
+% \author[aff2]{Second Author Name\,\orcidlink{0000-0000-0000-0000}}
+% \ead{second.author@example.org}
+% \affiliation[aff2]{organization={Department, University},
+%             city={City},
+%             country={Country}}
+
+\end{frontmatter}
+
+\section*{Supplementary material}
+\inputtable{tables/tabS1_c2_inventory}
+\clearpage
+\inputtable{tables/tab2_gates}
+\clearpage
+\inputtable{tables/tab4_gpr_vs_split}
+\clearpage
+\begin{figure}[p]
+\centering
+\includegraphics[width=0.6\textwidth]{figures/fig5_coverage_vs_width.pdf}
+\caption{Mean in-range coverage against mean interval width for each method on MATR with k = 5 labelled cells. Means over the four held-out batches. Shaded band, 0.85–0.95; dashed line, 0.90.}
+\label{fig:S1}
+\end{figure}
+\clearpage
+\begin{figure}[p]
+\centering
+\includegraphics[width=0.6\textwidth]{figures/fig7_offset_coverage.pdf}
+\caption{Coverage of uncorrected split-conformal intervals (a) predicted from the batch offset, against the observed coverage, for the four held-out MATR batches and the three Tongji groups. Predicted coverage is the share of the source calibration residuals, centred within each source batch or group and shifted by the held-out group's mean offset, that falls within the conformal half-width. Large markers are means over five seeds; small markers are single seeds; the dashed line is the identity and the grey line the 0.90 target. This is a post-hoc decomposition (R5), not an out-of-sample prediction: the offset is measured on the same cells whose coverage is observed. Correlation over seed runs: r = 0.90 (MATR), 0.94 (Tongji).}
+\label{fig:S2}
+\end{figure}
+\clearpage
+
+\end{document}

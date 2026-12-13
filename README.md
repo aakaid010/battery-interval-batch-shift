@@ -5,7 +5,7 @@
 Code, pre-registered protocols and results for the paper
 
 > **Conformal intervals for battery cycle-life prediction fail under batch shift: a pre-registered study of few-shot recalibration**
-> Kazi Ahsan Ahmed Akaid (CUET). Manuscript in preparation; compiled draft in [`paper/main.pdf`](paper/main.pdf).
+> Kazi Ahsan Ahmed Akaid (CUET). Manuscript in preparation; compiled draft in [`paper/main.pdf`](paper/main.pdf), Supplementary Material in [`paper/supplementary.pdf`](paper/supplementary.pdf).
 
 ## What the study is
 
@@ -53,7 +53,7 @@ Each `results/` report names the protocol commit it was run under. `docs/results
 | `src/` | Extraction, features, evaluation and report code for every round |
 | `results/` | Per-round outputs: run-level CSVs, summaries, reports, logs |
 | `figures/` | Round figures (pilot, R1–R3, confirmatory) |
-| `paper/` | Drafts (`draft/*.md`), exhibit and LaTeX build scripts, Overleaf project (`overleaf/`, `overleaf.zip`), compiled `main.pdf` |
+| `paper/` | Drafts (`draft/*.md`), exhibit and LaTeX build scripts, Overleaf project (`overleaf/`, `overleaf.zip`), compiled `main.pdf` and `supplementary.pdf` |
 | `data/` | **Not committed** except four metadata files: `data/conf/groups.csv` (cell-to-group assignment, an input to C1), `data/raw_meta/zip_listings.txt` (zip contents), `data/conf/extract.log` (download log, read by R5) and `data/raw_meta_c2/farasis_tree.json` (Hugging Face file listing of Farasis, read by R5 Part C) |
 
 ## Data
@@ -131,7 +131,7 @@ python src/r5.py .
 ```sh
 python paper/make_exhibits.py
 python paper/build_tex.py            # set PYTHONIOENCODING=utf-8 on Windows consoles
-cd paper/overleaf && latexmk -pdf main.tex
+cd paper/overleaf && latexmk -pdf main.tex && latexmk -pdf supplementary.tex
 ```
 
 ## Licence and citation

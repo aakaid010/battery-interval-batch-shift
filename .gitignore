@@ -13,7 +13,7 @@ data/raw_meta/*
 data/raw_meta_c2/*
 !data/raw_meta_c2/farasis_tree.json
 
-# LaTeX build files (the compiled PDF is committed as paper/main.pdf)
+# LaTeX build files (the compiled PDFs are committed as paper/main.pdf and paper/supplementary.pdf)
 *.aux
 *.bbl
 *.blg
@@ -29,6 +29,7 @@ data/raw_meta_c2/*
 *.lof
 *.lot
 paper/overleaf/main.pdf
+paper/overleaf/supplementary.pdf
 
 # Python and tool caches
 __pycache__/

@@ -8,19 +8,17 @@ Sections 3–4 of the paper, written from the code and protocol files in the BAT
 
 ### 3.1 Datasets
 
-All data were taken from the processed release of BatteryLife (Tan et al., 2025), which harmonises public battery-ageing datasets into a common per-cycle format under the MIT licence. We used one dataset for method development and three, chosen by a fixed rule before any download, for confirmation (Table 1).
+All data were taken from the processed release of BatteryLife (Tan et al., 2025), which harmonises public battery-ageing datasets into a common per-cycle format under the MIT licence (Zenodo record 19688272). One dataset was used for method development and three for confirmation (Table 1).
 
-**Development set (MATR).** The MATR data comprise 169 commercial LFP/graphite cells (nominal capacity 1.1 Ah) cycled under 77 fast-charging protocols in four collection batches: b1 (41 cells), b2 (43), b3 (40) and b4 (45) (b1–b3 together hold the 124 cells of Severson et al. (2019), whose batches started on 2017-05-12, 2017-06-30 and 2018-04-12; b4 matches the 45-cell validation batch of Attia et al. (2020), started on 2019-01-24). Cycle life ranged from 144 to 2,228 cycles (median 756). The batch is the unit of shift studied here: cells in one batch share a test campaign and, plausibly, a cell lot and chamber conditions, so holding out a whole batch mimics deploying a model on cells from a new production or test campaign.
+**Development set (MATR).** The MATR data comprise 169 commercial LFP/graphite cells (nominal capacity 1.1 Ah) cycled under 77 fast-charging protocols in four collection batches: b1 (41 cells), b2 (43), b3 (40) and b4 (45). Batches b1–b3 together hold the 124 cells of Severson et al. (2019), whose batches started on 2017-05-12, 2017-06-30 and 2018-04-12, and b4 matches the 45-cell validation batch of Attia et al. (2020), started on 2019-01-24. Cycle life ranged from 144 to 2,228 cycles (median 756). Cells in one batch share a test campaign and, plausibly, a cell lot and chamber conditions, so holding out a whole batch mimics deploying a model on cells from a new production or test campaign.
 
-**Confirmation sets.** After all development work on MATR had ended, confirmation datasets were selected from BatteryLife metadata alone, without access to cycle-life values or capacity curves. A dataset qualified if it had at least three natural groups with at least eight cells each; where several groupings existed, priority was given to batch or laboratory, then temperature, cell type and protocol, and the total download was capped at 3 GB. Three datasets qualified (Table 1). SNL (Preger et al., 2020) was grouped by test temperature (15, 25 and 35 °C); each temperature group contains LFP, NCA and NMC cells, so this grouping mixes chemistries. It has 61 cell files, of which 48 were retained after labelling. Tongji (Zhu et al., 2022) was grouped by cell series, which are also chemistries: Tongji1 NCA (66 cells), Tongji2 NCM (55) and Tongji3 an NCM–NCA blend (9); 92 of 130 cells were retained. ZN-coin, zinc-ion coin cells released with BatteryLife (Tan et al., 2025), was grouped by package; 95 of 140 cells were retained. All files came from Zenodo record 19688272. Our cell counts exceed those listed in the BatteryLife paper because we counted every cell file, whereas BatteryLife lists only cells in its cycle-life label files. Our end-of-life rule excluded all 22 unlabelled Tongji cells and 8 of the 9 unlabelled SNL cells; one unlabelled SNL cell entered the evaluation, and one labelled SNL cell was excluded for the same reason. In total the label rules excluded 13 of 61 SNL cells (Section 3.2). The selection rule and the confirmatory protocol were committed to version control before any of these data were downloaded.
+**Confirmation sets.** After development on MATR had ended, confirmation datasets were selected from BatteryLife metadata alone, without access to cycle lives or capacity curves. A dataset qualified if it had at least three natural groups of at least eight cells; batch or laboratory groupings had priority, then temperature, cell type and protocol, and the download was capped at 3 GB. Three datasets qualified. SNL (Preger et al., 2020) was grouped by test temperature (15, 25 and 35 °C), each group mixing LFP, NCA and NMC cells; 48 of 61 cells were retained. Tongji (Zhu et al., 2022) was grouped by cell series, which are also chemistries (Tongji1 NCA, Tongji2 NCM, Tongji3 an NCM–NCA blend); 92 of 130 cells were retained. ZN-coin, zinc-ion coin cells released with BatteryLife (Tan et al., 2025), was grouped by package; 95 of 140 cells were retained. Our cell counts exceed those in the BatteryLife paper because we counted every cell file, including cells absent from its label files. The selection rule and the confirmatory protocol were committed before any of these data were downloaded.
 
 ### 3.2 Labels and features
 
-**End-of-life label.** Cycle life was defined as the first cycle at which the maximum discharge capacity Qd fell to 80% of nominal capacity, with the small tolerance described under Deviation below, without smoothing. Cells were excluded if they never crossed the threshold, if their life was 100 cycles or fewer, or if cycle 2, 10 or 100 was missing. The prediction target was y = log10(cycle life).
+**End-of-life label.** Cycle life is the first cycle at which the maximum discharge capacity Qd fell to 80% of nominal capacity, without smoothing, and the prediction target is y = log10(cycle life). Cells were excluded if they never crossed the threshold, lived 100 cycles or fewer, or lacked cycle 2, 10 or 100. *Deviation:* the pre-registered threshold (Qd < 0.88 Ah for MATR) excluded every cell in b1 and b3, whose recordings end at 0.8800–0.8834 Ah, so before any model was fitted it was changed to Qd ≤ 0.8 × nominal + 0.005 Ah and the change was logged. All 169 MATR cells were then retained, with labels 3–4 cycles earlier on average than those distributed with BatteryLife. The same tolerance was scaled to each confirmation dataset (80.45% of nominal).
 
-*Deviation.* The pre-registered rule (Qd < 0.88 Ah for MATR) excluded every cell in b1 and b3, because their recordings end at 0.8800–0.8834 Ah, just above the threshold. Before any model was fitted, the rule was changed to Qd ≤ 0.8 × nominal + 0.005 Ah (0.885 Ah for MATR), and the change was logged. All 169 MATR cells were then retained. The tolerance shifts labels 3–4 cycles earlier than those distributed with BatteryLife (largest difference 53 cycles). For the confirmation sets the same tolerance was scaled to each dataset's nominal capacity (80.45% of nominal). The label rules excluded 13 of 61 SNL cells, 38 of 130 Tongji cells and 45 of 140 ZN-coin cells.
-
-**Features.** Features were computed per cell from cycles 1–100 only, following Severson et al. (2019), and are listed in Table F. Qd(c) denotes the maximum discharge capacity in cycle c, and Qdlin(c) the 1,000-point discharge capacity–voltage curve provided by BatteryLife.
+**Features.** Features were computed per cell from cycles 1–100 only, following Severson et al. (2019), and are listed in Table F, where Qd(c) is the maximum discharge capacity in cycle c and Qdlin(c) the 1,000-point discharge capacity–voltage curve provided by BatteryLife.
 
 | Group | Feature | Definition |
 | --- | --- | --- |
@@ -33,64 +31,47 @@ All data were taken from the processed release of BatteryLife (Tan et al., 2025)
 | Temperature | T\_max, T\_mean, T\_min | Maximum, mean and minimum cell temperature over cycles 2–100 |
 | Resistance (pilot only) | IR2, IR100\_minus\_IR2 | Internal resistance at cycle 2, and its change to cycle 100 |
 
-The pilot used all 14 features. From R1 onward the two resistance features were removed for all cells, because every b4 cell records internal resistance as zero, which makes them act as a batch indicator. The confirmation sets lacked usable capacity–voltage curves, and Tongji and ZN-coin lacked temperature, leaving 7–10 features \[list per dataset from docs/inventory\_confirmatory.md\].
+The two resistance features were used only in the pilot: every b4 cell records internal resistance as zero, so from R1 onward they were removed for all cells. The confirmation sets lacked usable capacity–voltage curves, leaving the capacity-fade, charging and temperature features for SNL (10 in all) and the capacity-fade and charging features for Tongji and ZN-coin (7 in all).
 
 ### 3.3 Pre-registration procedure
 
-The study ran as six rounds: a pilot, four amendments on MATR (R1–R4) and a confirmatory test on new data (Fig. 1). Each round followed the same procedure:
+The study ran as six rounds: a pilot, four amendments on MATR (R1–R4) and a confirmatory test on new data (Fig. 1). Before each round, a protocol or amendment file stating the methods, the evaluation and a pass/fail gate with numeric thresholds was committed to a git repository. The round was then run as written, deviations were logged with their reasons, and any later qualification of a verdict, such as "not trusted" or "void", was added as an addendum rather than by editing the gate. The full commit history is public at https://github.com/aakaid010/battery-interval-batch-shift and archived at https://doi.org/10.5281/zenodo.25140204, so the order of every protocol and its results can be checked.
 
-1. A protocol or amendment file stated the question, the methods, the evaluation and a pass/fail gate with numeric thresholds.
-2. The file was committed to a git repository before any evaluation of that round was run, so its timestamp precedes the results.
-3. The round was run exactly as written. Any deviation was logged in the file with its reason and timing.
-4. The verdict was recorded as computed, followed by any later qualification (for example, "not trusted" or "void") in an addendum, never by editing the original gate.
-
-Amendments R1–R3 were designed after the results of the preceding round, and each file says so. They are therefore pre-registered only in the narrow sense that each gate was fixed before its own round ran; their designs were informed by earlier MATR results. For this reason MATR is treated as a development set, and after R3 no further method changes were made on it. The confirmatory protocol fixed the methods, the primary method, the gate and the dataset-selection rule before any confirmation data were downloaded.
-
-R4 was run after the confirmatory test. It compared further baseline corrections on MATR, on the same draws as R3, and changed no earlier method, result or verdict. R5 added two post-hoc analyses without a gate: a decomposition of the coverage loss by the batch offset, and a power calculation for coverage tests. A second confirmatory test was declared afterwards but not run, because no dataset met its selection rule (Section 6.4).
-
-Two gates later proved flawed, and both flaws are reported rather than corrected after the fact. The R3 gate set only lower bounds on coverage, so a method that over-covered with very wide intervals could pass; that pass was voided. The confirmatory gate compared interval widths with an uncorrected baseline, which becomes undefined when small calibration sets give infinite intervals (Section 6). Code, protocol files, amendments and all results are released with the paper \[add GitHub and Zenodo DOI\].
+Amendments R1–R3 were designed after the results of the preceding round: each gate was fixed before its own round ran, but the designs were informed by earlier MATR results, so MATR is a development set. The confirmatory protocol fixed the methods, the primary method, the gate and the dataset-selection rule before any confirmation data were downloaded. R4, run afterwards, compared further baselines on the R3 draws without changing any earlier result; R5 added two post-hoc analyses without a gate, a decomposition of the coverage loss and a power calculation; and a second confirmatory test was declared but not run (Section 6.4). Two gates proved flawed, the R3 gate and the confirmatory gate, and both are reported rather than corrected (Section 7.3).
 
 ## 4. Methods
 
 ### 4.1 Point models
 
-The primary point model was a LightGBM regressor (L2 objective; 300 trees, learning rate 0.05, 15 leaves, minimum 5 samples per leaf, bagging and feature fractions 0.8 with bagging every iteration), trained without scaling or imputation. Settings were fixed before the pilot and never tuned. Each configuration was run with seeds 0–4.
-
-Two secondary models were used. An elastic net (median imputation, standardisation, ElasticNetCV over l1 ratios 0.1–1 with 5-fold cross-validation) served as a linear comparison. A Gaussian-process regressor (constant × isotropic RBF kernel plus white noise, normalised targets, five optimiser restarts) gave native 90% intervals, ŷ ± 1.645σ. It was run on splits S1 and S2 only.
+The primary point model was a LightGBM regressor (L2 objective; 300 trees, learning rate 0.05, 15 leaves, at least 5 samples per leaf, bagging and feature fractions 0.8 with bagging every iteration), trained without scaling or imputation. Its settings were fixed before the pilot and never tuned, and each configuration was run with seeds 0–4. Two secondary models were used: an elastic net (median imputation, standardisation, ElasticNetCV over l1 ratios 0.1–1 with 5-fold cross-validation), and a Gaussian-process regressor (constant × isotropic RBF kernel plus white noise, normalised targets, five optimiser restarts) whose native 90% intervals are ŷ ± 1.645σ, run on splits S1 and S2 only.
 
 ### 4.2 Evaluation splits
 
-Three splits defined what "new data" meant.
+- **S1, random split.** Ten repeats, each holding out 30% of cells (51 cells) at random, the usual validation practice.
+- **S2, batch held out.** Each batch was held out in turn and the model trained on the other three. This is the deployment case studied here.
+- **S3, protocol cluster held out.** The 77 protocols were grouped into five clusters by k-means (fixed seed) on their SOC-weighted mean C-rate in four windows (0–20, 20–40, 40–60 and 60–80% SOC), and each cluster was held out in turn.
 
-- **S1, random split.** Ten repeats, each holding out 30% of cells (51 cells) at random. Test cells come from the same batches as training cells, which is the usual validation practice.
-- **S2, batch held out.** Each of the four batches was held out in turn and the model trained on the other three. This is the deployment case studied here.
-- **S3, protocol cluster held out.** Charging protocols were described by the SOC-weighted mean C-rate in four windows (0–20, 20–40, 40–60 and 60–80% SOC) and grouped into five clusters by k-means (k = 5, fixed seed) on the 77 unique protocols. Each cluster was held out in turn.
-
-Within every split and seed, 25% of the training cells were drawn at random as the calibration set and the rest formed the proper training set. Under S2, evaluation was restricted to in-range cells, whose true cycle life lies within the range of the training cells, to separate batch shift from extrapolation beyond the observed range (from R1 onward). For the few-shot methods, k cells (k ∈ {1, 2, 3, 5, 8}) were drawn from the in-range cells of the held-out batch as labelled new-batch cells. Coverage was measured on the remaining in-range cells, never on the k used. Each k used 20 random draws with fixed seeds, giving 100 runs per point with the five model seeds.
-
-The confirmatory test used the S2 design with each dataset's groups in place of batches: leave-one-group-out, in-range evaluation, k ∈ {2, 3, 5, 8}.
+In every split and seed, 25% of the training cells formed the calibration set. Under S2, evaluation was restricted from R1 onward to in-range cells, whose true cycle life lies within the training range, to separate batch shift from extrapolation. For the few-shot methods, k ∈ {1, 2, 3, 5, 8} labelled cells were drawn from the in-range cells of the held-out batch, and coverage was measured on the remaining in-range cells; each k used 20 draws, giving 100 runs per point with the five model seeds. The confirmatory test used the same design, with each dataset's groups in place of batches and k ∈ {2, 3, 5, 8}.
 
 ### 4.3 Interval methods
 
-All methods target 90% coverage (α = 0.10). For a set of scores S with n elements, the conformal quantile is the r-th smallest score, with r = ⌈(n + 1)(1 − α)⌉. It is infinite when r > n, that is, when fewer than 9 scores are available:
+All methods target 90% coverage (α = 0.10). For n scores S, the conformal quantile is the r-th smallest score, r = ⌈(n + 1)(1 − α)⌉, and it is infinite when r > n, that is, with fewer than 9 scores:
 
 ```latex
 q(S) = \begin{cases} S_{(r)}, & r = \lceil (n+1)(1-\alpha) \rceil \le n \\ +\infty, & r > n \end{cases}
 ```
 
-Let ŷ be the LightGBM prediction from the proper training set, and S\_src = {|y\_i − ŷ\_i|} the absolute residuals on the calibration set, with q\_src = q(S\_src). For the k labelled new-batch cells K, let r\_j = y\_j − ŷ\_j and δ = mean of r\_j over K.
+Let ŷ be the LightGBM prediction, S\_src = {|y\_i − ŷ\_i|} the absolute residuals on the calibration set and q\_src = q(S\_src). For the k labelled new-batch cells K, let r\_j = y\_j − ŷ\_j and let δ be their mean.
 
 **(a) Split conformal, no correction.** The interval is ŷ ± q\_src. Conformalised quantile regression (LightGBM quantile models at 0.05 and 0.95) and Mondrian conformal by batch were also run in the pilot as comparisons.
 
-**(i) Bias correction.** The interval is shifted by the new-batch mean residual, keeping the source quantile: ŷ + δ ± q\_src.
+**(i) Bias correction.** The interval is ŷ + δ ± q\_src.
 
-**(ii) In-sample recalibration.** The quantile is recomputed over the source scores together with the new-batch scores after bias correction:
+**(ii) In-sample recalibration.** The quantile is recomputed over the source scores together with the bias-corrected new-batch scores. Because those scores use a bias estimated from the same cells, they are too small, and the method is reported but not trusted.
 
 ```latex
 q_{ii} = q\big(S_{src} \cup \{\, |r_j - \delta| : j \in K \,\}\big), \qquad \hat{y} + \delta \pm q_{ii}
 ```
-
-Because the new-batch scores are computed with a bias estimated from the same cells, they are too small. This method is reported but not trusted.
 
 **(iii) Honest recalibration (k ≥ 2).** Each new-batch score uses a leave-one-out bias estimate from the other k − 1 cells, while the interval centre uses the bias from all k cells:
 
@@ -98,37 +79,31 @@ Because the new-batch scores are computed with a bias estimated from the same ce
 \delta_{-j} = \frac{1}{k-1}\sum_{i \in K,\, i \ne j} r_i, \qquad q_{iii} = q\big(S_{src} \cup \{\, |r_j - \delta_{-j}| : j \in K \,\}\big), \qquad \hat{y} + \delta \pm q_{iii}
 ```
 
-**(iv) Batch-effect conformal.** Residuals are split into a batch effect and within-batch noise. For each source batch c, a LightGBM model trained on the other source batches gives residuals on c, which are centred within c to give e\_c; pooling over the C = 3 source batches gives N within-batch residuals e. Then q\_w = q(|e|) and σ\_w = (Σe² / (N − C))^{1/2}. A separate model ŷ₄, trained on all source cells, is bias-corrected with b, the mean residual of ŷ₄ over K:
+**(iv) Batch-effect conformal.** Residuals are split into a batch effect and within-batch noise. For each source batch c, a LightGBM model trained on the other source batches gives residuals on c, which are centred within c; pooling over the C = 3 source batches gives N within-batch residuals e, with q\_w = q(|e|) and σ\_w = (Σe² / (N − C))^{1/2}. A model ŷ₄ trained on all source cells is corrected by b, its mean residual over K:
 
 ```latex
 h = q_w + 1.645\,\frac{\sigma_w}{\sqrt{k}}, \qquad \hat{y}_4 + b \pm h
 ```
 
-The second term allows for error in the estimated batch bias. Adding it linearly to a quantile that already covers the noise makes the interval conservative by construction (Section 6).
+The second term allows for error in the estimated bias; added linearly to a quantile that already covers the noise, it makes the interval conservative by construction.
 
-Three further corrections were added in R4 as baselines.
-
-**(v) Weighted split conformal.** Following Tibshirani et al. (2019), a logistic-regression classifier (standardised features) is trained to separate the training-pool cells from all cells of the held-out batch, using features only. With p(x) its predicted probability that a cell belongs to the new batch, each calibration cell receives weight w(x) = p(x) / (1 − p(x)), and the interval is ŷ ± q\_v, where q\_v is the 90% quantile of the weighted calibration scores with the weight of the test cell placed on +∞:
+**(v) Weighted split conformal (R4).** Following Tibshirani et al. (2019), a logistic-regression classifier on standardised features separates the training-pool cells from all cells of the held-out batch, using no labels. With p(x) its probability that a cell belongs to the new batch, each calibration cell receives weight w(x) = p(x) / (1 − p(x)), and the interval is ŷ ± q\_v, with the weight of the test cell placed on +∞:
 
 ```latex
 q_v = Q_{1-\alpha}\Big( \sum_{i=1}^{n} p_i \,\delta_{s_i} + p_{n+1}\,\delta_{+\infty} \Big), \qquad p_i = \frac{w(x_i)}{\sum_{j=1}^{n} w(x_j) + w(x_{\mathrm{test}})}
 ```
 
-The method uses no labels from the new batch, so it does not depend on k.
-
-**(vi) Refit.** LightGBM is retrained on the proper training cells together with the k labelled new-batch cells, each at sample weight 1, and the interval is formed by split conformal with the source calibration scores.
-
-**(vi-w) Weighted refit.** As (vi), with the k new-batch cells at sample weight 5.
+**(vi) Refit (R4).** LightGBM is retrained on the proper training cells together with the k new-batch cells, and the interval uses the source calibration scores. In **(vi-w)** the new-batch cells have sample weight 5.
 
 ### 4.4 Metrics
 
-For each held-out group, coverage is the share of evaluation cells whose true y lies inside the interval \[lo, hi\]. Width is hi − lo in log10 cycle-life units; a width of 0.22 corresponds to a factor of about 1.66 between the interval's ends. The Winkler score combines width with a penalty for misses:
+Coverage is the share of evaluation cells whose true y lies inside the interval \[lo, hi\]. Width is hi − lo in log10 cycle-life units; a width of 0.22 corresponds to a factor of about 1.66 between the interval's ends. The Winkler score adds a penalty for misses:
 
 ```latex
 W = (hi - lo) + \frac{2}{\alpha}\max(lo - y, 0) + \frac{2}{\alpha}\max(y - hi, 0)
 ```
 
-Signed error is the interval centre minus the truth, averaged over cells; it separates miscentring from width. Results are reported per group as well as pooled, because a pooled average can hide a group that is badly covered. An infinite interval counts as covering but is uninformative: it is shown as ∞, its width and Winkler score are reported as infinite, and it is excluded from coverage means, with the number of excluded groups stated. Where only some cells of a group receive infinite intervals, as for method (v), those cells count as covered, and coverage over finite intervals only is reported alongside.
+Signed error, the interval centre minus the truth averaged over cells, separates miscentring from width. Results are reported per group as well as pooled. An infinite interval counts as covering but is uninformative: groups whose intervals are infinite in every run are shown as ∞ and excluded from coverage means, with their number stated, and where only some cells receive infinite intervals, as for (v), coverage over finite intervals only is reported alongside.
 
 ### Items to verify before submission
 

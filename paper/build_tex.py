@@ -45,6 +45,9 @@ MARKER_CITES = {
 MARKER_RESOLVED = {
     'cite Hu et al. 2020, Joule, "Battery lifetime prognostics"; Sulzer et al. 2021, Joule':
         r"\citep{hu2020,sulzer2021}",
+    "add GitHub and Zenodo DOI":
+        r"(\url{https://github.com/aakaid010/battery-interval-batch-shift};"
+        r" \href{https://doi.org/10.5281/zenodo.25140204}{doi:10.5281/zenodo.25140204})",
     "list per dataset from docs/inventory_confirmatory.md":
         r"(SNL: the capacity-fade, charging and temperature features of Table~\ref{tab:features}, 10 in all;"
         r" Tongji and ZN-coin: the capacity-fade and charging features, 7 in all)",
@@ -305,6 +308,7 @@ preamble = r"""\documentclass[preprint,review,12pt,authoryear]{elsarticle}
 \usepackage{newunicodechar}
 \usepackage{textcomp}
 \usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
+\usepackage{xurl}  % lets the repository URL break at the margin
 \usepackage{orcidlink}
 
 % Unicode characters used verbatim in the draft text
@@ -370,7 +374,7 @@ preamble = r"""\documentclass[preprint,review,12pt,authoryear]{elsarticle}
 
 backmatter = r"""
 \section*{Data and code availability}
-Code repository: \mk{[GitHub repository URL]}. Archived release: \mk{[Zenodo DOI]}.
+Code repository: \url{https://github.com/aakaid010/battery-interval-batch-shift}. Archived release: \href{https://doi.org/10.5281/zenodo.25140204}{doi:10.5281/zenodo.25140204}.
 
 \section*{CRediT authorship contribution statement}
 \mk{[CRediT statement to be added by the author(s)]}

@@ -3,6 +3,8 @@ message: "If you use this code or these results, please cite them as below."
 type: software
 title: "Conformal intervals for battery cycle-life prediction fail under batch shift: a pre-registered study of few-shot recalibration"
 version: 1.0.0
+doi: "10.5281/zenodo.25140204"
+repository-code: "https://github.com/aakaid010/battery-interval-batch-shift"
 license: MIT
 authors:
   - family-names: Akaid

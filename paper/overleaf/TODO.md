@@ -8,11 +8,16 @@ Abstract: 242 words (draft text, counted by whitespace). PDF: 44 pages.
 
 ## 1. Open markers in the text (shown in red in the PDF)
 
-| # | Section | Marker (verbatim) | Status in main.tex |
-|---|---------|-------------------|--------------------|
-| 1 | 3.3 Pre-registration procedure | [add GitHub and Zenodo DOI] | **Open.** Red marker only. |
+None. All [cite ...], [verify ...], [list ...] and [add ...] markers are resolved.
 
-### Resolved in this build (2026-12-13, release preparation)
+### Resolved in this build (2026-12-13, repository and DOI)
+
+- **§3.3, [add GitHub and Zenodo DOI]:** replaced in the build by "(https://github.com/aakaid010/battery-interval-batch-shift; doi:10.5281/zenodo.25140204)", with live links.
+  - **Draft not updated:** 02\_data\_methods.md still contains the marker; the text lives only in build\_tex.py (`MARKER_RESOLVED`). Edit the draft if it should match.
+- **Data and code availability:** the [GitHub repository URL] and [Zenodo DOI] placeholders are replaced by the URL and the DOI link.
+- **`xurl` package added** so the URL can break at the margin. It was 73 pt too wide before.
+
+### Resolved in the build of 2026-12-13 (release preparation)
 
 - **Four citation markers removed, citations kept** (as instructed). `build_tex.py` now replaces each marker with its citation only:
   - [cite Severson 2019; Attia 2020] (§1) becomes `\citep{severson2019,attia2020}`;
@@ -31,7 +36,6 @@ Abstract: 242 words (draft text, counted by whitespace). PDF: 44 pages.
 
 ## 2. Placeholders (red in the PDF)
 
-- **Data and code availability:** `[GitHub repository URL]`, `[Zenodo DOI]`.
 - **Statements:**
   - CRediT authorship contribution statement;
   - Declaration of competing interest;
@@ -40,6 +44,7 @@ Abstract: 242 words (draft text, counted by whitespace). PDF: 44 pages.
   - Acknowledgements.
 - **Second author:** a commented-out block in the front matter.
 - **Now filled:**
+  - Data and code availability: GitHub URL and Zenodo DOI (2026-12-13).
   - The journal is set to `\journal{Journal of Energy Storage}`. This MiKTeX version of elsarticle prints no "Preprint submitted to" footer, so the name does not show in the PDF; it is used when the class prints the footer.
   - The highlights are the five bullets you supplied, verbatim. Character counts, including spaces: 74, 70, 75, 80 and 78, so all are at most 85. build\_tex.py asserts this.
 

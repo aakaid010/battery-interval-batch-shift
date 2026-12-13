@@ -11,6 +11,7 @@
 \usepackage{newunicodechar}
 \usepackage{textcomp}
 \usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
+\usepackage{xurl}  % lets the repository URL break at the margin
 \usepackage{orcidlink}
 
 % Unicode characters used verbatim in the draft text
@@ -180,7 +181,7 @@ Amendments R1–R3 were designed after the results of the preceding round, and e
 
 R4 was run after the confirmatory test. It compared further baseline corrections on MATR, on the same draws as R3, and changed no earlier method, result or verdict. R5 added two post-hoc analyses without a gate: a decomposition of the coverage loss by the batch offset, and a power calculation for coverage tests. A second confirmatory test was declared afterwards but not run, because no dataset met its selection rule (Section~\ref{sec:6.4}).
 
-Two gates later proved flawed, and both flaws are reported rather than corrected after the fact. The R3 gate set only lower bounds on coverage, so a method that over-covered with very wide intervals could pass; that pass was voided. The confirmatory gate compared interval widths with an uncorrected baseline, which becomes undefined when small calibration sets give infinite intervals (Section~\ref{sec:6}). Code, protocol files, amendments and all results are released with the paper \mk{[add GitHub and Zenodo DOI]}.
+Two gates later proved flawed, and both flaws are reported rather than corrected after the fact. The R3 gate set only lower bounds on coverage, so a method that over-covered with very wide intervals could pass; that pass was voided. The confirmatory gate compared interval widths with an uncorrected baseline, which becomes undefined when small calibration sets give infinite intervals (Section~\ref{sec:6}). Code, protocol files, amendments and all results are released with the paper (\url{https://github.com/aakaid010/battery-interval-batch-shift}; \href{https://doi.org/10.5281/zenodo.25140204}{doi:10.5281/zenodo.25140204}).
 
 \section{Methods}\label{sec:4}
 
@@ -434,7 +435,7 @@ How many cells a confirmatory test needs can be computed. A coverage test at the
 Conformal intervals for early-life battery cycle-life prediction were well calibrated on random cell splits but failed on every held-out batch of the MATR dataset, with coverage of nominal 90\% intervals between 0.146 and 0.620. The failure is caused by batch-specific offsets in the predictions, not by intervals that are too narrow, and it persisted across interval methods and model classes. Recalibration with about five labelled cells from the new batch brought coverage close to target in development, but a pre-registered confirmation on three further datasets failed, chiefly because their groups were too small for the uncorrected baseline to be defined. Refitting the model with the new cells did not close the gap, weighted conformal prediction degenerated because the batches are nearly separable, and none of 15 further public datasets had enough cells per group for a second confirmation. Battery-life intervals should therefore be validated on held-out batches and reported per group, and claims of coverage under shift should be tested on datasets with enough cells per group to make the test meaningful.
 
 \section*{Data and code availability}
-Code repository: \mk{[GitHub repository URL]}. Archived release: \mk{[Zenodo DOI]}.
+Code repository: \url{https://github.com/aakaid010/battery-interval-batch-shift}. Archived release: \href{https://doi.org/10.5281/zenodo.25140204}{doi:10.5281/zenodo.25140204}.
 
 \section*{CRediT authorship contribution statement}
 \mk{[CRediT statement to be added by the author(s)]}

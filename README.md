@@ -1,5 +1,7 @@
 # Conformal intervals for battery cycle-life prediction under batch shift
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25140204.svg)](https://doi.org/10.5281/zenodo.25140204)
+
 Code, pre-registered protocols and results for the paper
 
 > **Conformal intervals for battery cycle-life prediction fail under batch shift: a pre-registered study of few-shot recalibration**
@@ -135,5 +137,5 @@ cd paper/overleaf && latexmk -pdf main.tex
 ## Licence and citation
 
 - **Code and text:** MIT licence (see `LICENSE`).
-- **Citation:** see `CITATION.cff`.
+- **How to cite:** Akaid, K. A. A. (2026). *Conformal intervals for battery cycle-life prediction fail under batch shift: a pre-registered study of few-shot recalibration* (code and results, v1.0.0). Zenodo. https://doi.org/10.5281/zenodo.25140204. Machine-readable metadata are in `CITATION.cff`.
 - **Data:** BatteryLife (Tan et al., 2025, KDD; doi:10.1145/3711896.3737372), MIT licence. Cite it for the derived values in `results/` and the metadata in `data/`.

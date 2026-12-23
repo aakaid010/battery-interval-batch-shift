@@ -1,0 +1,8 @@
+MATR: 805 in-range cell-runs checked against R1 (a); max |deviation| = 4.44e-16
+sigma = 0.0682 (N = 635, G = 60); tau_MATR = 0.1134; tau_MATR/sigma = 1.663
+offsets m_b: {'b1': 0.1056, 'b2': -0.1484, 'b3': 0.1003, 'b4': -0.0906}
+Normal done (4.4 s)
+t3 done (5.9 s)
+checks: max |conf_q vectorised - evaluate.conf_q| = 0.00e+00; max |honest - k/(k-1)*in-sample| = 8.88e-16; replicates with q_iii < q_ii = 0
+GATE: FAIL (16 of 48 gate scenarios satisfy both conditions; in band 26, >= (i) 24, >= (ii) 48)
+total 7.2 s

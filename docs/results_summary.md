@@ -333,3 +333,62 @@ exact binomial values agree.
 * **Labels:** the only label file that avoids the cell files (`Farasis_labels.json`, 9.8 kB) holds author
   90%-SOH labels in equivalent full cycles, not this study's 80%-capacity cycle count.
 * **Status:** stopped as instructed; awaiting a decision.
+
+## 9. R6: semi-synthetic simulation of few-shot recalibration (2026-12-24; amendment committed before any R6 code)
+
+Protocol: `docs/amendment_r6.md`. Code: `src/r6.py`. Outputs: `results/r6/`. R6 is a simulation, and it
+changes no earlier result or verdict.
+
+**Setup.**
+* **Model:** the real R1 predictions ŷ (S2, 20 instances) are kept, and labels are replaced by
+  y_sim = ŷ + b_g + e.
+* **Offsets:** b_g ~ N(0, τ²) for the three source batches and for the virtual held-out batch, all redrawn in
+  each replicate.
+* **Scale:** σ = 0.0682 log10 (pooled within-batch centred calibration residual SD). The observed R1 offsets
+  give τ_MATR = 0.1134, so MATR sits at **τ/σ ≈ 1.66**.
+* **Grid:** 100 scenarios (τ/σ, Normal or t3 noise, n_eval, k), 2,000 replicates each, with common random
+  numbers.
+* **Reproduction:** the 20 refitted R1 models reproduce R1's (a) intervals exactly (max deviation 4e-16).
+* **Run time:** 7 s.
+
+**Gate: FAIL**, as computed. 16 of the 48 gate scenarios (τ/σ ≤ 2, k ≥ 5) satisfy both conditions.
+* **Band [0.87, 0.95]:** met in 26 of 48. Every miss is *above* the band: τ/σ = 1 (0.950–0.961, except t3 at
+  k = 8) and τ/σ = 2 (0.977–0.988).
+* **(iii) ≥ (i):** met in 24 of 48. The failures are at **k = 8** at every τ/σ (by 0.002–0.008) and at
+  **k = 15** for τ/σ ≥ 1 (by ≤ 0.003).
+* **(iii) ≥ (ii):** met in 48 of 48. This holds by construction: the honest scores are exactly k/(k−1) times
+  the in-sample scores, and q_iii < q_ii occurred in 0 replicates.
+
+**Where (iii) fails across the full grid.**
+* **Small k at τ/σ = 0:** k = 2 gives 0.852 under Normal noise, below the band.
+* **Large τ/σ:** at τ/σ ≥ 1, every k is over-covered, up to 0.996 at τ/σ = 3.
+* **In band:** τ/σ ∈ {0, 0.5} with k ≥ 3, plus k = 2 in some cases. Here (iii) runs from 0.871 to 0.931.
+
+**Why, from the run and the algebra (post-run reading, not a pre-registered claim).**
+1. **Over-coverage comes from the source offsets, not from (iii).**
+   * delta removes the held-out offset exactly, so τ enters (i)–(iii) only through the source calibration
+     scores, which carry the three source offsets and so inflate q_src.
+   * With source offsets set to 0 (pre-registered secondary variant, not used for the gate), (iii) is
+     0.888–0.914 in every gate scenario. 32 of 48 would then meet the gate conditions, and the remaining 16
+     fail only "(iii) ≥ (i)" at k = 8 or 15.
+   * This literal model, in which every source batch also carries an offset of SD τ, therefore says little
+     about MATR as fitted: a model trained on the source batches largely absorbs their offsets.
+2. **The k = 8 dip is conformal-rank discreteness.**
+   * With n_cal = 31 or 32, the pooled rank ⌈(n+1)(0.9)⌉ selects the 0.923–0.925 empirical quantile at
+     k = 8 (n = 39–40).
+   * At k = 0, k = 5 and k = 15 it selects 0.935–0.938, 0.944–0.946 and 0.935–0.936, against 0.935–0.938 for
+     q_src alone.
+   * So q_iii is often below q_src at k = 8, and (iii) is narrower than (i) (width 0.236 vs 0.239 at τ/σ = 0,
+     Normal).
+3. **10th percentile of coverage:** at τ/σ = 0 and k = 5, (iii) has a mean of 0.899 but a 10th percentile of
+   0.800 (n_eval = 40), so single batches often fall well below 0.90.
+
+**Property check** (τ/σ = 1, n_eval = 40): honest leave-one-out scores against test-cell scores.
+* **Variance ratio, Normal:** 1.396, 1.172, 1.073, 1.037 and 1.024 at k = 2, 3, 5, 8 and 15, against theory
+  k²/(k²−1) of 1.333, 1.125, 1.042, 1.016 and 1.004. The ratio is slightly above theory at every k (sampling
+  noise from correlated scores is a possible cause, not tested). It decreases with k, as predicted.
+* **Variance ratio, t3:** noisy (0.97–1.20), as expected when the fourth moment is infinite.
+* **Ratio of 90th percentiles of |score|:** 1.18 to 1.01 (Normal), close to the Normal theory √(k²/(k²−1)).
+* **P(|honest| > |test|):** 0.514–0.541 for every k and both noise types.
+* **Conclusion:** the honest scores are stochastically larger than the test scores, as expected. The effect is
+  small beyond k = 3.

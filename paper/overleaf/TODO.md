@@ -5,7 +5,7 @@ Rebuilt on 2026-12-13 from the shortened `paper/draft/*.md` by `paper/build_tex.
 The draft text is converted mechanically. No scientific text was written, rewritten, shortened or added. Everything below is left for the author.
 
 **Size:**
-- main.pdf: 31 pages; supplementary.pdf: 7 pages (Table S2 now runs over two pages).
+- main.pdf: 18 pages; supplementary.pdf: 7 pages (Table S2 now runs over two pages).
 - Main text, Introduction to Conclusion: 4,409 words. This counts the draft paragraphs and lists; headings, the feature table, captions, the abstract and the drafting checklist are excluded.
 - Abstract: 242 words (counted by whitespace).
 
@@ -22,13 +22,8 @@ Plain URLs in the draft text (§3.3) are set with `\url`, so they break at the m
 
 ## 2. Placeholders (red in the PDF)
 
-- **Statements:**
-  - CRediT authorship contribution statement;
-  - Declaration of competing interest;
-  - Declaration of generative AI and AI-assisted technologies in the writing process;
-  - Funding;
-  - Acknowledgements.
-- **Second author:** a commented-out block in the front matter of both documents.
+None. On 2026-12-24 the five statements (CRediT, competing interest, funding, acknowledgements, generative-AI declaration) were filled in build\_tex.py with the author's text, and the commented-out second-author block was removed from the front matter. The generative-AI heading now reads "... in the manuscript preparation process".
+
 - **Filled:**
   - Data and code availability: the GitHub URL and Zenodo DOI.
   - The journal: Journal of Energy Storage. elsarticle does not print it in this MiKTeX version.

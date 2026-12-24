@@ -7,7 +7,7 @@ The draft text is converted mechanically. No scientific text was written, rewrit
 **Size:**
 - main.pdf: 19 pages; supplementary.pdf: 10 pages (Table S2 runs over two pages; Table S4, Figs. S3 and S4 added 2026-12-24).
 - Main text, Introduction to Conclusion: about 4,900 words (4,409 before the 2026-12-24 draft update, which added a net 491 words outside the abstract; not recounted from scratch). The original count covered the draft paragraphs and lists; headings, the feature table, captions, the abstract and the drafting checklist are excluded.
-- Abstract: 259 words (counted by whitespace). **Note:** many journals cap the abstract at 250 words; check the Journal of Energy Storage limit.
+- Abstract: 246 words (counted by whitespace), after the 2026-12-24 abstract edit.
 
 ## 1. Open markers in the text (shown in red in the PDF)
 
@@ -88,7 +88,7 @@ The draft header lines (document titles, the date/author line and the one-line n
 - **Supplementary Fig. S4:** R7, p10 gain of (iii) over (i) against s, panels by k (results/r7 figure, redrawn from r7_summary.csv at print size). The caption states that R7 was designed after R6, that its gate tolerances were fixed from R6 values, and that the gate passed.
 - **build\_tex.py:** "Supplementary Fig. S3 and Table S4" now registers both exhibits; τ, ρ and ≈ are mapped for LaTeX.
 
-**Possible inconsistency in the draft (NOT changed, text kept verbatim):** §6.1 says that under a pure offset honest recalibration and bias correction differed by "at most 0.008". That is the largest shortfall of (iii) below (i) among the R6 gate failures (random source offsets). With source offsets set to zero, the R6 differences at k ≥ 5 reach +0.021 (k = 5) and +0.027 under t3 noise, and the next paragraph (R7) says "at most 0.027" for the same s = 0 condition. Consider aligning the two.
+**Resolved in the draft (2026-12-24):** §6.1 now gives the pure-offset differences as −0.002 to +0.027, consistent with the R7 paragraph.
 
 ## 5b. Changes made in the 2026-12-13 build (R4 in Table S2)
 

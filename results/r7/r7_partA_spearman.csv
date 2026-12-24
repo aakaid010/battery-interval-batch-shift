@@ -1,0 +1,7 @@
+dataset,n,with,spearman
+MATR,4,cov_i,-0.7999999999999999
+MATR,4,gain_mean,0.7999999999999999
+MATR,4,gain_p10,0.7999999999999999
+Tongji,3,cov_i,-1.0
+Tongji,3,gain_mean,0.5
+Tongji,3,gain_p10,0.5

@@ -392,3 +392,68 @@ changes no earlier result or verdict.
 * **P(|honest| > |test|):** 0.514–0.541 for every k and both noise types.
 * **Conclusion:** the honest scores are stochastically larger than the test scores, as expected. The effect is
   small beyond k = 3.
+
+## 10. R7: is the (iii) over (i) gain a scale-shift effect? (2026-12-24; designed after R6, amendment committed before any R7 code)
+
+Protocol: `docs/amendment_r7.md`. Code: `src/r7.py`. Outputs: `results/r7/`. R6 and all earlier verdicts stand as
+recorded.
+
+**Gate tolerances fixed after seeing R6, before the amendment was committed.** The reachability check showed that
+the first-requested condition 1 (|(iii) − (i)| ≤ 0.01 at s = 0) could not be met: rank discreteness alone gives
++0.021 to +0.027 at k = 5. The PI therefore set:
+* the condition 1 tolerance to 0.03;
+* condition 2 to "non-decreasing with an overall rise".
+
+**Part A: real-data spread diagnostic (descriptive, no gate).**
+* **Method:** spread ratio = SD of held-out in-range residuals after removing the batch offset ÷ pooled within-batch
+  SD of the source calibration residuals, averaged over seeds 0–4.
+* **Reproduction:** both the MATR and the Tongji fits reproduce the earlier runs exactly.
+
+| group | spread ratio | (i) coverage, k = 5 | (iii) − (i), mean | (iii) − (i), p10 |
+|---|---|---|---|---|
+| MATR b1 | 1.00 | 0.843 | +0.023 | +0.029 |
+| MATR b2 | 0.64 | 0.987 | 0.000 | 0.000 |
+| MATR b3 | 1.45 | 0.750 | +0.057 | +0.171 |
+| MATR b4 | 0.99 | 0.832 | +0.055 | +0.102 |
+| Tongji1 | 2.00 | 0.742 | +0.152 | +0.083 |
+| Tongji2 | 1.02 | 0.926 | −0.029 | −0.067 |
+| Tongji3 | 0.28 | 1.000 | 0.000 | 0.000 |
+
+* **Spearman correlation of the spread ratio:**
+  * with (i) coverage: −0.80 for MATR (n = 4) and −1.00 for Tongji (n = 3);
+  * with the (iii) gain: +0.80 for MATR and +0.50 for Tongji, for both the mean and the p10 gain.
+* **Reading (descriptive):**
+  * the widest batches relative to source (b3, Tongji1) have the lowest (i) coverage and large (iii) gains;
+  * the narrow batches (b2, Tongji3) are over-covered by (i) and gain nothing;
+  * **b4 does not fit:** its spread ratio is 0.99, yet its gain is +0.055 (p10 +0.102), so spread does not account
+    for all of the gain;
+  * with n = 4 and n = 3, these correlations can easily arise by chance (|ρ| = 1 has probability 1/12 and 1/3), and
+    the held-out SDs come from the same cells as the coverages.
+
+**Part B: simulation with batch-specific spread** (σ_g = σ·exp(s·z_g)).
+* **Reproduction:** s = 0 reproduces R6 exactly (max difference 2e-16).
+* **Run time:** 16 s for Parts A and B together.
+
+**Gate (primary variant, no source offsets): PASS**, as computed: condition 1 holds in 18 of 18 checks, condition 2
+in 12 of 12 and condition 3 in 18 of 18.
+* **Condition 1 (no advantage at s = 0):** the gaps are +0.021 and +0.027 at k = 5, −0.002 at k = 8 and +0.012 and
+  +0.014 at k = 15 (Normal and t3 respectively), exactly as predicted in the amendment.
+* **Condition 2 (p10 gain grows with s):** for G(0), G(0.25), G(0.5):
+  * k = 5: 0.028 → 0.050 → 0.100 (Normal) and 0.050 → 0.075 → 0.125 (t3);
+  * k = 8: 0.025 → 0.025 → 0.075 (Normal, a tie at the first step, allowed) and 0.025 → 0.050 → 0.075 (t3).
+* **Condition 3 (calibrated at s = 0.5):** (iii) is 0.891–0.920 for k ≥ 5. Meanwhile (i) falls to 0.862–0.882.
+* **Caveats:**
+  * in the primary variant (i)–(iii) do not depend on τ, so the three τ rows of each check are copies: condition 2
+    has 4 distinct checks and conditions 1 and 3 have 6 each;
+  * the condition 1 tolerance was chosen knowing the s = 0 values (margin 0.003).
+
+**Other observations (post-run, not gated).**
+* **Single batches still miss under scale shift.** (iii)'s 10th percentile also falls with s, from 0.800 to 0.700 at
+  k = 5 (Normal). (iii) narrows the gap but does not protect single batches.
+* **Secondary variant (random source offsets, as R6):** (iii) still over-covers at τ/σ ≥ 1 (0.933–0.988 for k ≥ 5).
+  Its p10 gain over (i) is small (−0.025 to +0.075), because both methods sit near full coverage.
+* **Conclusion:**
+  * in the simulation, a scale shift between batches produces a (iii) over (i) advantage, mainly in the lower tail of
+    batch coverage, and no advantage beyond rank discreteness without it;
+  * on the real batches, the ordering is consistent with this for 6 of the 7 groups, with b4 the exception. The
+    evidence is descriptive only.

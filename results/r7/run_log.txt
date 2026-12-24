@@ -1,0 +1,15 @@
+Part A MATR: 805 in-range cell-runs checked against R1; max |deviation| = 4.44e-16
+Part A Tongji: 365 of 365 cell-runs checked against R4 Part 2; max |deviation| = 4.44e-16
+  group  ratio  cov_i  gain_mean  gain_p10
+     b1  0.997  0.843      0.023     0.029
+     b2  0.641  0.987      0.000     0.000
+     b3  1.447  0.750      0.057     0.171
+     b4  0.989  0.832      0.055     0.102
+Tongji1  2.003  0.742      0.152     0.083
+Tongji2  1.019  0.926     -0.029    -0.067
+Tongji3  0.284  1.000      0.000     0.000
+MATR: 805 in-range cell-runs checked against R1 (a); max |deviation| = 4.44e-16
+Part B: sigma = 0.0682
+Part B: s = 0 reproduces R6 (src_offsets_0 and main); max |difference| = 2.2e-16
+GATE: PASS; condition 1 18/18, condition 2 12/12, condition 3 18/18
+total 16.0 s

@@ -31,7 +31,9 @@ FIG.mkdir(parents=True, exist_ok=True)
 TAB.mkdir(parents=True, exist_ok=True)
 
 # validated palette from earlier rounds (figures/r3, figures/conf)
-BLUE, ORANGE, GREEN, GOLD, GREY = "#257de0", "#f47230", "#00b894", "#f2a600", "#6b6b6b"
+# One colour per method in every figure: (a) blue, (i) orange, (ii) grey, (iii) green, (iv) brown.
+BLUE, ORANGE, GREY, GREEN, BROWN = "#2878D8", "#F07030", "#707070", "#00B090", "#8C5A2B"
+GOLD = "#f2a600"  # Fig. 1 verdict badges only (PASS*, HOLDS)
 PURPLE = "#8e6bbf"  # simulation rounds (R6, R7) in Fig. 1
 INK, MUTED = "#222222", "#666666"
 METHOD_STYLE = {  # key: (label, colour, marker)
@@ -39,9 +41,9 @@ METHOD_STYLE = {  # key: (label, colour, marker)
     "i_bias": ("(i) bias correction", ORANGE, "s"),
     "ii_recal": ("(ii) in-sample recal.", GREY, "v"),
     "iii_honest": ("(iii) honest recal.", GREEN, "^"),
-    "iv_batch": ("(iv) batch-effect conformal", GOLD, "D"),
+    "iv_batch": ("(iv) batch-effect conformal", BROWN, "D"),
     "v_weighted": ("(v) weighted split conformal", None, None),
-    "vi_refit": ("(vi) refit", None, None),
+    "vi_refit": ("(vi) refit", "black", "p"),
     "vi_refit_w5": ("(vi-w) refit, weight 5", None, None),
 }
 CAPTIONS = {}  # figure number -> caption (descriptive sentence, then notes)
@@ -50,41 +52,201 @@ CONF = ["SNL", "Tongji", "ZN-coin"]
 
 plt.rcParams.update({
     "font.family": "sans-serif", "font.sans-serif": ["Arial", "DejaVu Sans"],
-    "font.size": 8, "axes.spines.top": False, "axes.spines.right": False,
+    "font.size": 7, "axes.spines.top": False, "axes.spines.right": False,
     "axes.edgecolor": "#444444", "axes.labelcolor": INK, "xtick.color": INK, "ytick.color": INK,
-    "axes.titlesize": 8.5, "axes.titleweight": "bold", "legend.frameon": False,
-    "xtick.labelsize": 7.5, "ytick.labelsize": 7.5, "axes.labelsize": 8, "legend.fontsize": 7.5,
+    "axes.titlesize": 8, "axes.titleweight": "bold", "legend.frameon": False,
+    "xtick.labelsize": 7, "ytick.labelsize": 7, "axes.labelsize": 8, "legend.fontsize": 7,
     "pdf.fonttype": 42,
 })
 
-# Printed size: the LaTeX text block is 160 mm wide (A4, 2.5 cm margins). Each figure is drawn at
-# the width it is printed at, as a fraction of \linewidth (written to figures/widths.json for the
-# LaTeX build), and save() checks that no text is smaller than MIN_PT once the figure is scaled.
+# Submission sizes: multi-panel figures 7.2 in wide, single-panel figures 3.5 in wide. Every figure is drawn and
+# saved at exactly that width (no "tight" cropping), and save() checks at that size that no text is smaller than
+# MIN_PT, that at most three font sizes are used, that no text leaves the canvas, and that no text overlaps other text,
+# data or a reference line. The LaTeX preprint scales the 7.2 in figures to its 160 mm text block.
 TEXTWIDTH_IN = 160 / 25.4
 MIN_PT = 7.0
-FIG_FRAC = {"fig1_design": 1.0, "fig2_coverage_by_split": 1.0, "fig3_miscentring": 1.0, "fig4_coverage_vs_k": 1.0,
-            "fig5_coverage_vs_width": 0.75, "fig6_confirmatory": 1.0, "fig7_offset_coverage": 0.75,
-            "fig8_power": 0.75, "figS3_r6_coverage_vs_k": 1.0, "figS4_r7_p10_gain_vs_s": 1.0}  # 0.75: single-panel figures
-FONT_CHECK = {}  # figure -> (smallest font in the figure, scale at print, smallest printed size)
+MULTI_IN, SINGLE_IN = 7.2, 3.5
+FIG_IN = {"fig1_design": MULTI_IN, "fig2_coverage_by_split": MULTI_IN, "fig3_miscentring": MULTI_IN,
+          "fig4_coverage_vs_k": MULTI_IN, "fig5_coverage_vs_width": SINGLE_IN, "fig6_confirmatory": MULTI_IN,
+          "fig7_offset_coverage": SINGLE_IN, "fig8_power": SINGLE_IN, "figS3_r6_coverage_vs_k": MULTI_IN,
+          "figS4_r7_p10_gain_vs_s": MULTI_IN}
+# printed width in the LaTeX documents, as a fraction of \linewidth (written to figures/widths.json)
+FIG_FRAC = {k: round(min(1.0, v / TEXTWIDTH_IN), 4) for k, v in FIG_IN.items()}
+FONT_CHECK = {}  # figure -> (smallest font, number of font sizes)
+OVERLAPS = {}    # figure -> list of remaining text conflicts
 
 
 def print_width(name):
-    return FIG_FRAC[name] * TEXTWIDTH_IN
+    return FIG_IN[name]
 
 
-def save(fig, name):
-    fig.canvas.draw()
+def _tbox(t, rend):
+    """Box of the text itself (an Annotation's own extent would include its leader line)."""
+    return matplotlib.text.Text.get_window_extent(t, rend)
+
+
+def _texts(fig):
+    """Visible, drawn texts (tick labels of ticks outside the view limits are not drawn and are left out)."""
     rend = fig.canvas.get_renderer()
-    pad = plt.rcParams["savefig.pad_inches"]
-    width_in = fig.get_tightbbox(rend).width + 2 * pad  # width of the saved (bbox "tight") figure
-    scale = print_width(name) / width_in
-    sizes = [t.get_fontsize() for t in fig.findobj(matplotlib.text.Text)
-             if t.get_visible() and t.get_text().strip() and t.get_window_extent(rend).width > 0]
-    smallest = min(sizes) * scale
-    FONT_CHECK[name] = (min(sizes), round(scale, 3), round(smallest, 2))
-    assert smallest >= MIN_PT, f"{name}: smallest text {smallest:.2f} pt at printed size (scale {scale:.3f})"
-    fig.savefig(FIG / f"{name}.png", dpi=300, bbox_inches="tight")
-    fig.savefig(FIG / f"{name}.pdf", bbox_inches="tight")
+    drawn, ticklabels = set(), set()
+    for ax in fig.axes:
+        for axis in (ax.xaxis, ax.yaxis):
+            for tk in axis.get_major_ticks() + axis.get_minor_ticks():
+                ticklabels.update((id(tk.label1), id(tk.label2)))
+            if ax.axison:  # an axes switched off draws no tick labels
+                for tk in axis._update_ticks():
+                    drawn.update((id(tk.label1), id(tk.label2)))
+    return [t for t in fig.findobj(matplotlib.text.Text)
+            if t.get_visible() and t.get_text().strip() and _tbox(t, rend).width > 0
+            and (id(t) not in ticklabels or id(t) in drawn)]
+
+
+def _data_items(ax):
+    """Data and reference-line artists of an axes (gridlines and shaded bands excluded)."""
+    from matplotlib.container import BarContainer
+    bars = [b for c in ax.containers if isinstance(c, BarContainer) for b in c]
+    return list(ax.lines), list(ax.collections), bars
+
+
+def _seg_hits(pts, bb):
+    from matplotlib.path import Path
+    for a, b in zip(pts[:-1], pts[1:]):
+        if np.isfinite(a).all() and np.isfinite(b).all() and Path([a, b]).intersects_bbox(bb, filled=False):
+            return True
+    return False
+
+
+def text_conflicts(fig, t, others=None, tol=0.4):
+    """Conflicts of one text with data/reference lines in its axes (or any axes, for figure-level text), with the
+    canvas, and with the other texts. tol (pt) shrinks the text box, so that touching by less than tol is ignored."""
+    from matplotlib.transforms import Bbox
+    from matplotlib.collections import PathCollection, LineCollection
+    rend = fig.canvas.get_renderer()
+    px = tol * fig.dpi / 72
+    bb0 = _tbox(t, rend)
+    bb = Bbox.from_extents(bb0.x0 + px, bb0.y0 + px, bb0.x1 - px, bb0.y1 - px)
+    out = []
+    W, H = fig.bbox.width, fig.bbox.height
+    if bb.x0 < 0 or bb.y0 < 0 or bb.x1 > W or bb.y1 > H:
+        out.append("outside the canvas")
+    ax_t = t.axes
+    if ax_t is None:
+        ax_list = [a for a in fig.axes if a.bbox.overlaps(bb)]
+    else:
+        ax_list = [ax_t]
+    for ax in ax_list:
+        lines, colls, bars = _data_items(ax)
+        clip = Bbox.intersection(bb, ax.bbox)
+        for l in lines:
+            if not l.get_visible():
+                continue
+            b = clip if l.get_clip_on() else bb
+            if b is None:
+                continue
+            pts = l.get_transform().transform(l.get_xydata())
+            if l.get_linestyle() not in ("None", "none", "", " ") and _seg_hits(pts, b):
+                out.append(f"line {l.get_label()!r}")
+            if l.get_marker() not in (None, "None", "none", "", " "):
+                r = l.get_markersize() / 2 * fig.dpi / 72
+                if any(b.x0 - r <= x <= b.x1 + r and b.y0 - r <= y <= b.y1 + r for x, y in pts if np.isfinite(x)):
+                    out.append(f"markers of {l.get_label()!r}")
+        for c in colls:
+            if not c.get_visible() or clip is None:
+                continue
+            if isinstance(c, PathCollection):
+                pts = c.get_offset_transform().transform(c.get_offsets())
+                sz = np.broadcast_to(np.asarray(c.get_sizes(), float), (len(pts),)) if len(c.get_sizes()) else np.zeros(len(pts))
+                for (x, y), s_ in zip(pts, sz):
+                    r = np.sqrt(s_) / 2 * fig.dpi / 72
+                    if clip.x0 - r <= x <= clip.x1 + r and clip.y0 - r <= y <= clip.y1 + r:
+                        out.append("scatter point"); break
+            elif isinstance(c, LineCollection):
+                tr = c.get_transform()
+                if any(_seg_hits(tr.transform(pp.vertices), clip) for pp in c.get_paths()):
+                    out.append("error bar")
+        if t.get_gid() != "inbar":
+            for b in bars:
+                if b.get_window_extent(rend).overlaps(bb):
+                    out.append("bar"); break
+    for o in (others if others is not None else _texts(fig)):
+        if o is t:
+            continue
+        ob = _tbox(o, rend)
+        if bb.overlaps(Bbox.from_extents(ob.x0 + px, ob.y0 + px, ob.x1 - px, ob.y1 - px)):
+            out.append(f"text {o.get_text()[:20]!r}")
+    return out
+
+
+def legend_conflicts(fig):
+    """Legend boxes against data and reference lines."""
+    out = []
+    rend = fig.canvas.get_renderer()
+    legs = [a.get_legend() for a in fig.axes if a.get_legend()] + list(fig.legends)
+    for lg in legs:
+        bb = lg.get_window_extent(rend)
+        for ax in fig.axes:
+            if not ax.bbox.overlaps(bb):
+                continue
+            lines, colls, bars = _data_items(ax)
+            from matplotlib.transforms import Bbox
+            clip = Bbox.intersection(bb, ax.bbox)
+            if clip is None:
+                continue
+            for l in lines:
+                if l.get_linestyle() not in ("None", "none", "", " ") and \
+                        _seg_hits(l.get_transform().transform(l.get_xydata()), clip):
+                    out.append(f"legend box touches line {l.get_label()!r} in axes {ax.get_title(loc='left')!r}")
+            if any(b.get_window_extent(rend).overlaps(clip) for b in bars):
+                out.append("legend box touches a bar")
+    return out
+
+
+def overlap_report(fig):
+    fig.canvas.draw()
+    texts = _texts(fig)
+    issues = []
+    for t in texts:
+        for c in text_conflicts(fig, t, texts):
+            if c.startswith("text "):  # report each text pair once
+                o = next(o for o in texts if o is not t and c == f"text {o.get_text()[:20]!r}")
+                if id(o) < id(t):
+                    continue
+            issues.append(f"{t.get_text()[:30]!r}: {c}")
+    return issues + legend_conflicts(fig)
+
+
+def place(fig, ax, xy, text, candidates, color=None, arrow=False, **kw):
+    """Annotate xy with text at the first candidate offset (points) whose text has no conflict; after the given
+    candidates, rings of offsets at growing distance are tried (with a leader line)."""
+    ring = [(round(r * np.cos(a_)), round(r * np.sin(a_))) for r in (10, 16, 24, 32, 42, 54)
+            for a_ in np.linspace(0, 2 * np.pi, 16, endpoint=False)]
+    for n_, (dx, dy) in enumerate(list(candidates) + ring):
+        if n_ >= len(candidates):
+            arrow = True
+        ha = "left" if dx > 0 else ("right" if dx < 0 else "center")
+        va = "bottom" if dy > 0 else ("top" if dy < 0 else "center")
+        a = ax.annotate(text, xy, xytext=(dx, dy), textcoords="offset points", ha=ha, va=va, color=color or INK,
+                        arrowprops=dict(arrowstyle="-", color="0.55", lw=0.5, shrinkA=0, shrinkB=2) if arrow else None,
+                        **kw)
+        fig.canvas.draw()
+        if not text_conflicts(fig, a):
+            return a
+        a.remove()
+    raise AssertionError(f"no free position for label {text!r}")
+
+
+def save(fig, name, path=None, width=None):
+    width = width or print_width(name)
+    assert abs(fig.get_figwidth() - width) < 1e-6, (name, fig.get_figwidth(), width)
+    fig.canvas.draw()
+    sizes = sorted({round(t.get_fontsize(), 2) for t in _texts(fig)})
+    FONT_CHECK[name] = (min(sizes), len(sizes))
+    assert min(sizes) >= MIN_PT, f"{name}: smallest text {min(sizes)} pt"
+    assert len(sizes) <= 3, f"{name}: {len(sizes)} font sizes {sizes}"
+    OVERLAPS[name] = overlap_report(fig)
+    out = path or FIG
+    fig.savefig(out / f"{name}.png", dpi=300)
+    fig.savefig(out / f"{name}.pdf")
     plt.close(fig)
 
 
@@ -236,10 +398,11 @@ def fig1():
     pcol = {"dev": BLUE, "conf": "#00a383", "post": GREY, "sim": PURPLE}
     vcol = {"PASS": GREEN, "PASS*": GOLD, "VOID": GREY, "FAIL": "#d64545", "HOLDS†": GOLD, "NOT RUN": GREY, "NO GATE": GREY}
     # Drawn at print width in inch coordinates; text is re-wrapped (wording unchanged) to fit each column.
-    W = print_width("fig1_design") - 0.25  # leave room for the save padding
-    FS, FS_SMALL, LS = 7.5, 7.2, 1.25
-    cols = {"round": (0.17, 0.78), "what": (1.02, 1.42), "gate": (2.52, 1.52), "verdict": (4.12, 0.58),
-            "obs": (4.78, W - 4.78 - 0.04)}  # x of left edge, column width (inches)
+    W = print_width("fig1_design")
+    FS, FS_SMALL, LS = 7.5, 7, 1.25
+    f_ = (W - 0.1) / 6.05  # the column layout was designed for a 6.05 in drawing; scale it to the figure width
+    cols = {"round": (0.17 * f_, 0.78 * f_), "what": (1.02 * f_, 1.42 * f_), "gate": (2.52 * f_, 1.52 * f_),
+            "verdict": (4.12 * f_, 0.58 * f_), "obs": (4.78 * f_, W - 4.78 * f_ - 0.1)}  # left edge, width (in)
     fig = plt.figure(figsize=(W, 8))
     flat = lambda s: s.replace("\n", " ")
     rows = []
@@ -258,13 +421,13 @@ def fig1():
     for key, lab in [("round", "Round"), ("what", "What changed"), ("gate", "Pre-registered gate"),
                      ("verdict", "Verdict"), ("obs", "Recorded result")]:
         ax.text(cols[key][0], H - head / 2, lab, fontsize=8, fontweight="bold", color=MUTED, va="center")
-    ax.plot([0.04, W - 0.02], [H - head + 0.03, H - head + 0.03], color="#9aa5b1", lw=0.6)
+    ax.add_patch(plt.Rectangle((0.04, H - head + 0.025), W - 0.08, 0.01, color="#9aa5b1", lw=0))  # header rule
     y_top = H - head - 0.02
     tops = []
     for (name, data, what, gate, verdict, obs), hh in zip(rows, heights):
         y = y_top - hh / 2
         tops.append((y_top, y_top - hh))
-        ax.add_patch(FancyBboxPatch((0.04, y_top - hh), W - 0.06, hh, boxstyle="round,pad=0,rounding_size=0.05",
+        ax.add_patch(FancyBboxPatch((0.04, y_top - hh), W - 0.08, hh, boxstyle="round,pad=0,rounding_size=0.05",
                                     fc="white", ec="#9aa5b1", lw=0.7, zorder=1))
         ax.add_patch(plt.Rectangle((0.05, y_top - hh + 0.02), 0.06, hh - 0.04, color=pcol[phase[name]], lw=0, zorder=2))
         ax.text(cols["round"][0], y_top - 0.08, name, fontsize=8, fontweight="bold", color=INK, va="top")
@@ -275,7 +438,7 @@ def fig1():
         bx, bw = cols["verdict"]
         ax.add_patch(FancyBboxPatch((bx, y - 0.1), bw, 0.2, boxstyle="round,pad=0,rounding_size=0.05",
                                     fc=vcol[verdict], ec="none", zorder=2))
-        ax.text(bx + bw / 2, y, verdict, fontsize=7.2, fontweight="bold", color="white", ha="center", va="center",
+        ax.text(bx + bw / 2, y, verdict, fontsize=7, fontweight="bold", color="white", ha="center", va="center",
                 zorder=3)
         y_top -= hh + gap
     for (_, b0), (t1, _) in zip(tops[:-1], tops[1:]):
@@ -342,7 +505,7 @@ def figS3():
     msig = re.search(r"sigma = ([\d.]+) .*tau_MATR/sigma = ([\d.]+)", log)
     close(float(msig.group(1)), sigma, 1e-4)
     matr_ratio = float(msig.group(2))
-    fig, axes = plt.subplots(2, 3, figsize=(print_width("figS3_r6_coverage_vs_k") - 0.2, 4.4), sharey=True)
+    fig, axes = plt.subplots(2, 3, figsize=(print_width("figS3_r6_coverage_vs_k"), 4.4), sharey=True)
     styles = {("Normal", 40): ("#2a6fbb", "-", "o"), ("Normal", 15): ("#2a6fbb", "--", "o"),
               ("t3", 40): ("#c0392b", "-", "s"), ("t3", 15): ("#c0392b", "--", "s")}
     lo = min(0.80, float(d.mean_cov.min()) - 0.01)
@@ -363,7 +526,7 @@ def figS3():
     leg.axis("off")
     h, l = axes.flat[0].get_legend_handles_labels()
     h.append(plt.Rectangle((0, 0), 1, 1, color="#2ca02c", alpha=0.12, lw=0)); l.append("gate band 0.87-0.95")
-    leg.legend(h, l, loc="center", fontsize=7.5)
+    leg.legend(h, l, loc="center")
     axes[0, 2].tick_params(labelleft=True)
     fig.tight_layout()
     save(fig, "figS3_r6_coverage_vs_k")
@@ -421,7 +584,7 @@ def figS4():
     # Same content as results/r7/fig_r7_p10_gain_vs_s (src/r7.py), redrawn from the committed CSV at print size.
     g, B = r7_values()
     ks, svals = [3, 5, 8, 15], [0, 0.25, 0.5]
-    fig, axes = plt.subplots(1, 4, figsize=(print_width("figS4_r7_p10_gain_vs_s") - 0.2, 2.9), sharey=True)
+    fig, axes = plt.subplots(1, 4, figsize=(print_width("figS4_r7_p10_gain_vs_s"), 2.9), sharey=True)
     for ax, k in zip(axes, ks):
         ax.axhline(0, color="0.6", lw=0.7)
         for noise, col, mk in (("Normal", "#2a6fbb", "o"), ("t3", "#c0392b", "s")):
@@ -443,11 +606,11 @@ def figS4():
                             marker=mk if variant == "primary" else None, ms=3.5,
                             lw=1.3 if variant == "primary" else 0.8, alpha=1 if variant == "primary" else 0.6, label=lab)
         ax.set_title(f"k = {k}"); ax.set_xticks(svals); ax.set_xticklabels(["0", "0.25", "0.5"])
-        ax.set_xlabel("s")
-    axes[0].set_ylabel("p10 coverage gain, (iii) − (i)")
+        ax.set_xlabel("Spread variability s")
+    axes[0].set_ylabel("Gain in p10 coverage, (iii) − (i)")
     h, l = axes[0].get_legend_handles_labels()
-    fig.legend(h, l, loc="upper center", ncol=4, fontsize=7.5, bbox_to_anchor=(0.5, 1.02))
-    fig.tight_layout(rect=(0, 0, 1, 0.9))
+    fig.legend(h, l, loc="upper center", ncol=4, bbox_to_anchor=(0.5, 1.0))
+    fig.tight_layout(rect=(0, 0, 1, 0.88))
     save(fig, "figS4_r7_p10_gain_vs_s")
     p = B[(B.variant == "primary") & (B.s == 0.5) & (B.k >= 5)]
     iii, i_ = p[p.method == "iii_honest"].mean_cov, p[p.method == "i_bias"].mean_cov
@@ -493,22 +656,24 @@ def fig7():
     # Same plot as results/r5/fig_r5_offset_coverage (src/r5.py, part_a), redrawn from the committed
     # CSVs at print size so that its text meets the minimum printed size.
     s = sm.reset_index()
-    fig, ax = plt.subplots(figsize=(print_width("fig7_offset_coverage") - 0.2, 4.3))
+    fig, ax = plt.subplots(figsize=(print_width("fig7_offset_coverage"), 3.4))
     ax.plot([0, 1], [0, 1], color="0.5", lw=0.8, ls="--", zorder=0)
     ax.axhline(0.9, color="0.85", lw=0.8, zorder=0)
     for ds, col, mk in (("MATR", "#2a6fbb", "o"), ("Tongji", "#00a383", "s")):
         sa, ss = a[a.dataset == ds], s[s.dataset == ds]
         ax.scatter(sa.predicted, sa.observed, s=14, color=col, alpha=0.35, marker=mk, lw=0)
         ax.scatter(ss.predicted, ss.observed, s=46, color=col, marker=mk, edgecolor="k", lw=0.6, label=ds)
-        for rr in ss.itertuples():
-            left = rr.group == "b1"  # b1 sits just left of b3: label it on the left so the b3 marker does not cover it
-            ax.annotate(rr.group, (rr.predicted, rr.observed), xytext=(-5 if left else 5, -3), textcoords="offset points",
-                        fontsize=7.5, ha="right" if left else "left")
     ax.set_xlim(0, 1.02); ax.set_ylim(0, 1.02)
     ax.set_xlabel("Coverage predicted from the offset")
     ax.set_ylabel("Observed coverage of (a)")
-    ax.legend(frameon=False, loc="upper left", fontsize=8)
+    ax.legend(frameon=False, loc="upper left", bbox_to_anchor=(0.0, 0.86))
     fig.tight_layout()
+    ax.text(0.98, 0.03, f"r = {r['MATR']:.2f} (MATR), {r['Tongji']:.2f} (Tongji)", transform=ax.transAxes,
+            ha="right", va="bottom")
+    ring = [(6, -6), (-6, -6), (6, 6), (-6, 6), (0, -9), (0, 9), (10, 0), (-10, 0), (12, -12), (-12, -12),
+            (12, 12), (-12, 12), (16, -4), (-16, -4), (8, -18), (-8, -18), (20, 8), (-20, 8)]
+    for rr in s.sort_values("group").itertuples():  # labels clear of every marker
+        place(fig, ax, (rr.predicted, rr.observed), rr.group, ring, arrow=True)
     save(fig, "fig7_offset_coverage")
     CAPTIONS[7] = (
         "Coverage of uncorrected split-conformal intervals (a) predicted from the batch offset, against the "
@@ -529,9 +694,9 @@ def fig8():
     import ast
     src = (ROOT / "src" / "r5.py").read_text(encoding="utf-8")
     ref_points = ast.literal_eval(re.search(r"^REF_POINTS = (\[.*?\])\n", src, re.S | re.M).group(1))
-    fig, ax = plt.subplots(figsize=(print_width("fig8_power") - 0.2, 3.5))
-    ax.plot(b.n_eval, b.false_fail_sim, color="#c0392b", lw=1.4, label="false failure: true 0.90, observed < 0.80")
-    ax.plot(b.n_eval, b.false_pass_sim, color="#2a6fbb", lw=1.4, label="false pass: true 0.75, observed ≥ 0.85")
+    fig, ax = plt.subplots(figsize=(print_width("fig8_power"), 3.0))
+    ax.plot(b.n_eval, b.false_fail_sim, color="#c0392b", lw=1.4, label="False failure: true 0.90, obs. < 0.80")
+    ax.plot(b.n_eval, b.false_pass_sim, color="#2a6fbb", lw=1.4, label="False pass: true 0.75, obs. ≥ 0.85")
     ax.axhline(0.10, color="0.4", lw=0.8, ls="--")
     ax.axvline(stay, color="0.4", lw=0.8, ls=":")
     groups = {"MATR": [p for p in ref_points if p[0].startswith("MATR")],
@@ -540,11 +705,11 @@ def fig8():
     for (gname, pts), col, yv in zip(groups.items(), ("#2a6fbb", "#00a383", "#e08e0b"), (-0.05, -0.09, -0.13)):
         xs = [p[1] for p in pts]
         ax.scatter(xs, [yv] * len(xs), color=col, s=22, marker="|", lw=2, clip_on=False)
-        ax.text(61.5, yv, gname, va="center", fontsize=7.5, color=col)
+        ax.text(61.5, yv, gname, va="center", color=col)
     ax.set_xlim(3.5, 61); ax.set_ylim(-0.15, 0.75); ax.set_yticks(np.arange(0, 0.75, 0.1))
     ax.set_xlabel("Evaluation cells in the held-out group (k = 5 labelled cells removed)")
-    ax.set_ylabel("Probability")
-    ax.legend(frameon=True, facecolor="white", edgecolor="none", framealpha=1, fontsize=8, loc="upper right")
+    ax.set_ylabel("Error rate")
+    ax.legend(frameon=False, loc="lower left", bbox_to_anchor=(0.0, 1.0), borderaxespad=0.2)
     fig.tight_layout()
     save(fig, "fig8_power")
     CAPTIONS[8] = (
@@ -582,42 +747,50 @@ def fig2():
          [f"{v:.1f}/run" for v in s1.n.values]),
         ("S2: batch held out (in-range)", BATCHES, s2.coverage.values,
          [f"{int(v)}" for v in s2.n_cells.values]),
-        ("S3: protocol cluster held out", [g.split(":")[1].replace("cluster", "cl. ") + ("\u2020" if g == "heldout:cluster4" else "") for g in s3.group],
+        ("S3: protocol cluster held out", [g.split(":")[1].replace("cluster", "cl. ") + ("†" if g == "heldout:cluster4" else "") for g in s3.group],
          s3.r1_cov.values, [f"{int(v)}" for v in s3.n.values]),
     ]
-    fig, axes = plt.subplots(1, 3, figsize=(print_width("fig2_coverage_by_split") - 0.2, 2.9), sharey=True,
+    fig, axes = plt.subplots(1, 3, figsize=(print_width("fig2_coverage_by_split"), 2.9), sharey=True,
                              gridspec_kw={"width_ratios": [5, 4, 5]})
     for ax, (title, labels, cov, ns) in zip(axes, panels):
         x = np.arange(len(labels))
-        cols = [BLUE if c >= 0.80 else ORANGE for c in cov]
-        ax.bar(x, cov, color=cols, width=0.62, zorder=2)
-        ax.axhline(0.90, color=INK, ls="--", lw=0.9, zorder=3)
-        for xi, c, n in zip(x, cov, ns):
-            ax.text(xi, c + 0.02, f"{c:.2f}", ha="center", va="bottom", fontsize=7.5, color=INK, zorder=4,
-                    bbox=dict(fc="white", ec="none", pad=0.3))
-        ax.set_xticks(x, [f"{l}\n{n}" for l, n in zip(labels, ns)], fontsize=7.5)
-        ax.set_title(title, loc="left", fontsize=8)
+        for xi, c in zip(x, cov):  # every bar is method (a); hatching marks coverage below 0.80
+            ax.bar(xi, c, color=BLUE, width=0.62, zorder=2, hatch="////" if c < 0.80 else None,
+                   edgecolor="white" if c < 0.80 else "none", lw=0)
+        ax.axhline(0.90, color=INK, ls="--", lw=0.9, zorder=3, label="0.90 target")
+        ax.set_xticks(x, [f"{l}\n{n}" for l, n in zip(labels, ns)])
+        ax.set_title(title, loc="left")
         ax.set_ylim(0, 1.1); ax.grid(axis="y", color="#e6e6e6", lw=0.6, zorder=0)
-    axes[0].set_ylabel("coverage of 90% interval")
+    axes[0].set_ylabel("Coverage of 90% interval")
     fig.tight_layout()
+    for ax, (title, labels, cov, ns) in zip(axes, panels):
+        for xi, c in zip(np.arange(len(labels)), cov):
+            # above the bar top; inside the bar top (white) if that would touch the 0.90 line
+            t = ax.text(xi, c + 0.015, f"{c:.2f}", ha="center", va="bottom", color=INK, zorder=4)
+            fig.canvas.draw()
+            if text_conflicts(fig, t):
+                t.remove()
+                ax.text(xi, c - 0.015, f"{c:.2f}", ha="center", va="top", color="white", zorder=4, gid="inbar")
     save(fig, "fig2_coverage_by_split")
     CAPTIONS[2] = (
         "Coverage of split-conformal 90% intervals (a) with LightGBM on MATR under a random split (S1), with a "
         "batch held out (S2, in-range cells) and with a protocol cluster held out (S3). "
         "All three panels use R1 features (internal resistance removed); the pilot gate used pilot features "
         f"(S3 cluster 4: {s3_pilot_cl4:.3f}). Under each bar: number of cells (S1: test cells per run). "
-        "S1 and S3 coverage is cell-weighted over runs. Dashed line, 0.90 target; orange bars, below 0.80. "
-        f"\u2020Cluster 4 is under-covered also in S1 ({s1_cl4['pilot']:.3f} pilot; {s1_cl4['R1']:.3f} R1), so its "
+        "S1 and S3 coverage is cell-weighted over runs. Dashed line, 0.90 target; hatched bars, below 0.80. "
+        f"†Cluster 4 is under-covered also in S1 ({s1_cl4['pilot']:.3f} pilot; {s1_cl4['R1']:.3f} R1), so its "
         "S3 shortfall is not only a hold-out effect.")
 
 
 # ============================================================ Figure 3: miscentring
 def fig3():
+    from matplotlib.lines import Line2D
     pcr = pd.read_csv(RES / "r1" / "per_cell_runs.csv")
     d = pcr[(pcr.split == "S2") & (pcr.model == "lgbm") & (pcr.method == "a_split") & (pcr.seed == 0)].copy()
     d = d.merge(cells[["cell_id", "cycle_life"]], on="cell_id")
-    fig, axes = plt.subplots(1, 4, figsize=(print_width("fig3_miscentring") - 0.2, 2.25), sharex=True, sharey=True)
+    fig, axes = plt.subplots(1, 4, figsize=(print_width("fig3_miscentring"), 2.15), sharex=True, sharey=True)
     lo_lim, hi_lim = 2.05, 3.45
+    OUT = "#9a9a9a"
     for ax, b in zip(axes, BATCHES):
         g = d[d.instance == b].sort_values("y")
         rr = inr_a[(inr_a.heldout_batch == b) & (inr_a.subset == "in_range")].iloc[0]
@@ -626,37 +799,46 @@ def fig3():
         pred = (g.lo + g.hi) / 2
         cov = (g.y >= g.lo) & (g.y <= g.hi)
         assert (cov == g.covered).all()
-        for m, col in [(cov, BLUE), (~cov, ORANGE)]:
+        for m, col in [(inside, BLUE), (~inside, OUT)]:
             ax.errorbar(g.y[m], pred[m], yerr=[pred[m] - g.lo[m], g.hi[m] - pred[m]], fmt="none",
-                        ecolor=col, alpha=0.55, lw=0.8, zorder=2)
-            ax.scatter(g.y[m & inside], pred[m & inside], s=9, color=col, zorder=3, lw=0)
-            ax.scatter(g.y[m & ~inside], pred[m & ~inside], s=11, facecolor="white", edgecolor=col, lw=0.8, zorder=3)
-        ax.plot([lo_lim, hi_lim], [lo_lim, hi_lim], color=INK, lw=0.8, zorder=1)
-        ax.set_title(f"{b} held out", loc="left", fontsize=8)
-        ax.text(0.04, 0.96, f"in-range cov. {rr.coverage:.3f}\nsigned err. " + f"{rr.mean_signed_err_log10:+.3f}".replace("-", "\u2212"),
-                transform=ax.transAxes, fontsize=7.5, va="top", color=INK)
+                        ecolor=col, alpha=0.45, lw=0.7, zorder=2)
+        for m, mk, sz in [(cov, "o", 9), (~cov, "^", 12)]:  # covered: circle; missed: triangle
+            ax.scatter(g.y[m & inside], pred[m & inside], s=sz, marker=mk, color=BLUE, zorder=3, lw=0)
+            ax.scatter(g.y[m & ~inside], pred[m & ~inside], s=sz + 3, marker=mk, facecolor="white", edgecolor=OUT,
+                       lw=0.8, zorder=3)
+        ax.plot([lo_lim, hi_lim], [lo_lim, hi_lim], color=INK, lw=0.8, zorder=1, label="identity")
+        ax.set_title(f"{b} held out", loc="left")
         ax.set_xlim(lo_lim, hi_lim); ax.set_ylim(lo_lim, hi_lim); ax.set_aspect("equal")
         ax.grid(color="#eeeeee", lw=0.5, zorder=0)
-    axes[0].set_ylabel("predicted log10 cycle life")
-    for ax in axes:
-        ax.set_xlabel("true log10 cycle life")
+        ax.set_xlabel(r"True $\log_{10}$ cycle life")
+    axes[0].set_ylabel(r"Predicted $\log_{10}$ cycle life")
     fig.tight_layout()
+    for ax, b in zip(axes, BATCHES):
+        rr = inr_a[(inr_a.heldout_batch == b) & (inr_a.subset == "in_range")].iloc[0]
+        t = ax.text(0.97, 0.04, f"In-range cov. {rr.coverage:.3f}\nSigned err. " +
+                    f"{rr.mean_signed_err_log10:+.3f}".replace("-", "−"),
+                    transform=ax.transAxes, va="bottom", ha="right", color=INK)
+    key = [Line2D([], [], ls="none", marker="o", ms=3.4, color=BLUE, label="covered"),
+           Line2D([], [], ls="none", marker="^", ms=3.8, color=BLUE, label="missed"),
+           Line2D([], [], ls="none", marker="o", ms=3.6, mfc="white", mec=OUT, mew=0.8, label="outside range")]
+    axes[0].legend(handles=key, loc="upper left", handletextpad=0.2, borderaxespad=0.3, labelspacing=0.25,
+                   borderpad=0.2, frameon=False)
     save(fig, "fig3_miscentring")
     CAPTIONS[3] = (
         "Predicted against true log10 cycle life for each held-out MATR batch, with split-conformal 90% "
-        "intervals (a). LightGBM, R1 features; intervals from model seed 0. Blue, covered; orange, missed; "
-        "hollow markers, cells outside the training range. The in-range coverage and signed error (interval "
-        "centre minus truth) printed in each panel are over 5 seeds.")
+        "intervals (a). LightGBM, R1 features; intervals from model seed 0. Filled circles, covered cells; filled "
+        "triangles, missed cells; grey open markers, cells outside the training range; the line is the identity. "
+        "The in-range coverage and signed error (interval centre minus truth) printed in each panel are over 5 seeds.")
 
 
 # ============================================================ Figure 4: coverage vs k (MATR)
 def fig4():
     methods = ["i_bias", "ii_recal", "iii_honest", "iv_batch"]
     ks = sorted(r3s.k.unique())
-    fig, axes = plt.subplots(1, 5, figsize=(print_width("fig4_coverage_vs_k") - 0.2, 2.4), sharey=True)
+    fig, axes = plt.subplots(1, 5, figsize=(print_width("fig4_coverage_vs_k"), 2.5), sharey=True)
     for ax, panel in zip(axes, ["mean"] + BATCHES):
         ax.axhspan(0.85, 0.95, color="#e3e8ef", zorder=0)
-        ax.axhline(0.90, color=INK, ls="--", lw=0.7, zorder=1)
+        ax.axhline(0.90, color=INK, ls="--", lw=0.7, zorder=1, label="0.90")
         for j, m in enumerate(methods):
             lab, col, mk = METHOD_STYLE[m]
             avail = set(r3s[r3s.method == m].k)  # (iii) is undefined at k = 1 (leave-one-out needs k >= 2)
@@ -668,17 +850,18 @@ def fig4():
             xv = np.arange(len(ks)) + (j - 1.5) * 0.06
             ax.plot(xv, yv, color=col, marker=mk, ms=3.6, lw=1.2, label=lab, zorder=3)
         ax.set_xticks(range(len(ks)), ks)
-        ax.set_title("mean of 4 batches" if panel == "mean" else f"{panel} held out", loc="left", fontsize=7.5)
+        ax.set_title("Mean of 4 batches" if panel == "mean" else f"{panel} held out", loc="left")
         ax.set_xlabel("k")
         ax.set_ylim(0.68, 1.01)
     close(matr_mean(r3s, "iii_honest", 5).coverage.mean(), 0.887)
     close(matr_mean(r2s, "ii_recal", 3).coverage.mean(), 0.854)
     none_means = [matr_mean(r3s, "none", k).coverage.mean() for k in ks]
     assert all(round(v, 2) == 0.49 for v in none_means), none_means
-    axes[0].set_ylabel("in-range coverage")
+    axes[0].set_ylabel("In-range coverage")
     h, l = axes[0].get_legend_handles_labels()
-    fig.legend(h, l, loc="upper center", ncol=4, fontsize=7.5, bbox_to_anchor=(0.5, 1.09))
-    fig.tight_layout()
+    h, l = h[1:], l[1:]  # methods only
+    fig.legend(h, l, loc="upper center", ncol=4, bbox_to_anchor=(0.5, 1.0))
+    fig.tight_layout(rect=(0, 0, 1, 0.9))
     save(fig, "fig4_coverage_vs_k")
     CAPTIONS[4] = (
         "In-range coverage of the corrected intervals on MATR against the number k of labelled cells from the "
@@ -688,76 +871,154 @@ def fig4():
 
 # ============================================================ Figure 5: coverage vs width (k = 5)
 def fig5():
-    methods = ["none", "i_bias", "ii_recal", "iii_honest", "iv_batch"]
-    fig, ax = plt.subplots(figsize=(print_width("fig5_coverage_vs_width") - 0.2, 3.4))
+    methods = ["none", "i_bias", "ii_recal", "iii_honest", "iv_batch", "vi_refit"]
+    fig, ax = plt.subplots(figsize=(print_width("fig5_coverage_vs_width"), 3.0))
     ax.axvspan(0.85, 0.95, color="#e3e8ef", zorder=0)
-    ax.axvline(0.90, color=INK, ls="--", lw=0.7)
-    offs = {"none": (6, 4), "i_bias": (-6, -11), "ii_recal": (-6, 7), "iii_honest": (8, -3), "iv_batch": (-6, 6)}
+    ax.axvline(0.90, color=INK, ls="--", lw=0.7, label="0.90")
+    pts = {}
     for m in methods:
-        s = matr_mean(r3s, m, 5)
+        s = r4_k5(m) if m == "vi_refit" else matr_mean(r3s, m, 5)
         lab, col, mk = METHOD_STYLE[m]
         cx, wy = s.coverage.mean(), s.width.mean()
-        ax.scatter(cx, wy, color=col, marker=mk, s=42, zorder=3, edgecolor="white", lw=0.6)
-        ax.annotate(f"{lab}\n({cx:.3f}, {wy:.3f})", (cx, wy), xytext=offs[m], textcoords="offset points",
-                    fontsize=7.5, color=INK, ha="right" if offs[m][0] < 0 else "left", va="center",
-                    bbox=dict(fc="white", ec="none", alpha=0.85, pad=0.4))
+        pts[m] = (cx, wy)
+        if m == "vi_refit":  # (vi) refit (R4): hollow black marker
+            ax.scatter(cx, wy, marker=mk, s=40, facecolor="white", edgecolor="black", lw=0.9, zorder=4)
+        else:
+            ax.scatter(cx, wy, color=col, marker=mk, s=40, zorder=3, edgecolor="white", lw=0.6)
     close(matr_mean(r3s, "iii_honest", 5).width.mean(), 0.237, 0.001)
-    ax.set_xlabel("mean in-range coverage (4 held-out batches)")
-    ax.set_ylabel("mean interval width (log10)")
-    ax.set_xlim(0.40, 1.03); ax.set_ylim(0.18, 0.40)
+    close(pts["vi_refit"][0], 0.821)
+    ax.set_xlabel("Mean in-range coverage (4 held-out batches)")
+    ax.set_ylabel(r"Mean interval width ($\log_{10}$)")
+    ax.set_xlim(0.40, 1.03); ax.set_ylim(0.17, 0.40)
     ax.grid(color="#eeeeee", lw=0.5, zorder=0)
-    ax.set_title("MATR, k = 5 labelled cells", loc="left", fontsize=8.5)
+    ax.set_title("MATR, k = 5 labelled cells", loc="left")
     fig.tight_layout()
+    short = {"none": "(a) no correction", "i_bias": "(i) bias corr.", "ii_recal": "(ii) in-sample recal.",
+             "iii_honest": "(iii) honest recal.", "iv_batch": "(iv) batch-effect conformal", "vi_refit": "(vi) refit"}
+    cand = {"none": [(0, 7), (0, -7)],
+            "iv_batch": [(-6, 0), (0, -7)],
+            "iii_honest": [(-1, 34), (-1, 30), (-1, 38)],
+            "ii_recal": [(-28, 16), (-30, 12), (-26, 20)],
+            "i_bias": [(-6, -14), (0, -12), (-4, -18), (6, -16)],
+            "vi_refit": [(-14, 8), (-12, 14), (-18, 0), (-10, -10)]}
+    for m in ["none", "iv_batch", "iii_honest", "ii_recal", "i_bias", "vi_refit"]:
+        place(fig, ax, pts[m], short[m], cand[m], arrow=m in ("iii_honest", "ii_recal", "i_bias", "vi_refit"))
     save(fig, "fig5_coverage_vs_width")
     CAPTIONS[5] = (
         "Mean in-range coverage against mean interval width for each method on MATR with k = 5 labelled cells. "
-        "Means over the four held-out batches. Shaded band, 0.85–0.95; dashed line, 0.90.")
+        "Means over the four held-out batches. Shaded band, 0.85–0.95; dashed line, 0.90. The hollow black marker is "
+        "refitting the model with the five labelled cells, (vi), from the R4 comparison; weighted split conformal (v) "
+        "is not shown because most of its intervals are infinite. Coverage and width of each method are in "
+        "Table\u00a03 of the main paper.")
 
 
 # ============================================================ Figure 6: confirmatory
 def fig6():
-    fig, axes = plt.subplots(1, 3, figsize=(print_width("fig6_confirmatory") - 0.2, 2.9), sharey=True, gridspec_kw={"width_ratios": [2, 3, 3]})
+    fig, axes = plt.subplots(1, 3, figsize=(print_width("fig6_confirmatory"), 2.9), sharey=True,
+                             gridspec_kw={"width_ratios": [2, 3, 3]})
+    bars_drawn = []
     for ax, d in zip(axes, CONF):
         a, h = conf_k5(d, "a_none"), conf_k5(d, "iii_honest")
         groups = list(h.index)
         x = np.arange(len(groups))
-        for off, s, col, lab in [(-0.18, a, BLUE, "(a) no correction"), (0.18, h, GREEN, "(iii) honest recal.")]:
+        for off, s, col in [(-0.18, a, BLUE), (0.18, h, GREEN)]:
             for xi, g in zip(x, groups):
                 r = s.loc[g]
                 if r.n_inf == 100:  # infinite in every run: no coverage bar, explicit marker
-                    # no bar: coverage of an infinite interval is not shown as 1.0
-                    ax.text(xi + off, 0.01, "∞", ha="center", va="bottom", fontsize=15, color=col, fontweight="bold")
-                    ax.text(xi + off, 0.13, "interval infinite in\n100/100 runs", rotation=90, ha="center",
-                            va="bottom", fontsize=7, color=col)
+                    ax.text(xi + off, 0.01, "∞", ha="center", va="bottom", fontsize=11, color=col, fontweight="bold")
                 else:
                     assert r.n_inf == 0
                     small = r.n_eval < 10
                     ax.bar(xi + off, r.coverage, width=0.34, color=col, alpha=0.45 if small else 1.0,
                            hatch="////" if small else None, edgecolor=col if small else "none", lw=0.6, zorder=2)
-                    ax.text(xi + off, r.coverage + 0.015, f"{r.coverage:.2f}", ha="center", va="bottom", fontsize=7,
-                            bbox=dict(fc="white", ec="none", pad=0.2), zorder=4)
-        ax.axhline(0.90, color=INK, ls="--", lw=0.8, zorder=3)
-        ax.axhline(0.80, color=INK, ls=":", lw=0.8, zorder=3)
-        ax.set_xticks(x, [f"{g}\nn = {int(h.loc[g, 'n_eval'])}" for g in groups], fontsize=7.5)
-        ax.set_ylim(0, 1.15); ax.set_xlim(-0.55, len(groups) - 0.45)
-        ax.set_title(d, loc="left", fontsize=8.5)
+                    bars_drawn.append((ax, xi + off, r.coverage, small))
+        ax.axhline(0.90, color=INK, ls="--", lw=0.8, zorder=3, label="0.90")
+        ax.axhline(0.80, color=INK, ls=":", lw=0.8, zorder=3, label="0.80")
+        lab = lambda g: g.replace("25C", "25 °C").replace("35C", "35 °C")
+        ax.set_xticks(x, [f"{lab(g)}\nn = {int(h.loc[g, 'n_eval'])}" for g in groups])
+        ax.set_ylim(0, 1.17); ax.set_xlim(-0.55, len(groups) - 0.45)
+        ax.set_title(d, loc="left")
         ax.grid(axis="y", color="#eeeeee", lw=0.5, zorder=0)
     close(conf_k5("Tongji", "iii_honest").coverage.mean(), 0.930)
-    axes[0].set_ylabel("in-range coverage, k = 5")
+    axes[0].set_ylabel("In-range coverage, k = 5")
     from matplotlib.patches import Patch
     from matplotlib.lines import Line2D
     handles = [Patch(color=BLUE, label="(a) no correction"), Patch(color=GREEN, label="(iii) honest recal. [primary]"),
                Patch(fc="#bbbbbb", ec=GREY, hatch="////", lw=0.6, label="n < 10 evaluation cells"),
-               Line2D([], [], ls="none", marker="$\\infty$", ms=9, color=INK,
+               Line2D([], [], ls="none", marker="$\\infty$", ms=7, color=INK,
                       label="interval infinite, no bar (calibration n < 9)")]
-    fig.legend(handles=handles, loc="upper center", ncol=2, fontsize=7.5, bbox_to_anchor=(0.5, 1.12))
-    fig.tight_layout()
+    fig.legend(handles=handles, loc="upper center", ncol=2, bbox_to_anchor=(0.5, 1.0))
+    fig.tight_layout(rect=(0, 0, 1, 0.86))
+    # value labels: above the bar top; else inside the top of a solid bar (white); else above the 0.90 line,
+    # raised until clear of the other labels
+    for ax, xb, c, small in bars_drawn:
+        lbl = f"{c:.2f}"
+        t = ax.text(xb, c + 0.012, lbl, ha="center", va="bottom", zorder=4)
+        fig.canvas.draw()
+        if not text_conflicts(fig, t):
+            continue
+        t.remove()
+        if not small and c > 0.2:
+            t = ax.text(xb, c - 0.012, lbl, ha="center", va="top", color="white", zorder=4, gid="inbar")
+            fig.canvas.draw()
+            if not text_conflicts(fig, t):
+                continue
+            t.remove()
+        for y in np.arange(max(c, 0.90) + 0.015, 1.17, 0.01):
+            t = ax.text(xb, y, lbl, ha="center", va="bottom", zorder=4)
+            fig.canvas.draw()
+            if not text_conflicts(fig, t):
+                break
+            t.remove()
+        else:
+            raise AssertionError(f"no free position for the {lbl} label")
     save(fig, "fig6_confirmatory")
     CAPTIONS[6] = (
         "In-range coverage of uncorrected (a) and honest-recalibrated (iii) intervals at k = 5 for each held-out "
         "group of the three confirmation datasets. n, evaluation cells per run. Dashed line, 0.90; dotted line, "
         "0.80. Hatched, lighter bars: groups with fewer than 10 evaluation cells, where one cell moves coverage "
-        "by more than 0.10. SNL 15 °C was not evaluable (4 in-range cells).")
+        "by more than 0.10; ∞, interval infinite in all 100 runs, so no bar is drawn. Where a value label would touch "
+        "a reference line it is placed inside the bar (white) or above the 0.90 line. SNL 15 °C was not evaluable "
+        "(4 in-range cells).")
+
+
+# ============================================================ graphical abstract (separate upload file)
+def graphical_abstract():
+    s1 = lgbm_a[(lgbm_a.split == "S1") & lgbm_a.group.str.startswith("batch:")].copy()
+    s1["b"] = s1.group.str.split(":").str[1]
+    s1 = s1.set_index("b").loc[BATCHES]
+    s2 = inr_a[inr_a.subset == "in_range"].set_index("heldout_batch").loc[BATCHES]
+    close(s2.loc["b2", "coverage"], 0.146)
+    ks = sorted(r3s.k.unique())
+    W, H = 5.5, 2.6
+    fig, (a1, a2) = plt.subplots(1, 2, figsize=(W, H), gridspec_kw={"width_ratios": [1, 1.1]})
+    x = np.arange(4)
+    a1.bar(x - 0.19, s1.r1_cov.values, width=0.36, color=BLUE, alpha=0.35, lw=0, zorder=2, label="Random split")
+    a1.bar(x + 0.19, s2.coverage.values, width=0.36, color=BLUE, lw=0, zorder=2, label="Batch held out")
+    a1.axhline(0.90, color=INK, ls="--", lw=0.8, zorder=3, label="0.90")
+    a1.set_xticks(x, BATCHES); a1.set_ylim(0, 1.2); a1.set_yticks(np.arange(0, 1.01, 0.2))
+    a1.set_ylabel("In-range coverage")
+    a1.set_title("New batch: coverage collapses", loc="left")
+    h1, l1 = a1.get_legend_handles_labels()
+    keep = [i for i, l in enumerate(l1) if l != "0.90"]
+    a1.legend([h1[i] for i in keep], [l1[i] for i in keep], loc="upper left", ncol=2, borderaxespad=0.2,
+              handlelength=1.2, columnspacing=0.8, frameon=False)
+    a2.axhspan(0.85, 0.95, color="#e3e8ef", zorder=0)
+    for m, lab in [("none", "(a) no correction"), ("i_bias", "(i) bias correction"), ("iii_honest", "(iii) honest recal.")]:
+        _, col, mk = METHOD_STYLE[m]
+        avail = set(r3s[r3s.method == m].k)
+        ks_m = [k for k in ks if k in avail]
+        yv = [matr_mean(r3s, m, k).coverage.mean() for k in ks_m]
+        a2.plot([ks.index(k) for k in ks_m], yv, color=col, marker=mk, ms=3.6, lw=1.3, label=lab, zorder=3)
+    assert all(round(matr_mean(r3s, "none", k).coverage.mean(), 2) == 0.49 for k in ks)
+    close(matr_mean(r3s, "iii_honest", 5).coverage.mean(), 0.887)
+    a2.set_xticks(range(len(ks)), ks); a2.set_xlabel("Labelled cells from the new batch (k)")
+    a2.set_ylim(0.3, 1.05); a2.set_ylabel("Mean in-range coverage")
+    a2.set_title("5 labelled cells restore it", loc="left")
+    a2.legend(loc="center right", frameon=False, borderaxespad=0.2, bbox_to_anchor=(1.0, 0.45))
+    fig.tight_layout()
+    save(fig, "graphical_abstract", width=W)
+    assert abs(fig.get_figheight() - H) < 1e-6
 
 
 # ============================================================ tables
@@ -1130,8 +1391,8 @@ def table_inventory_c2():
 
 
 if __name__ == "__main__":
-    for f in [fig1, fig2, fig3, fig4, fig5, fig6, fig7, fig8, figS3, figS4, table_datasets, table_gates, table_methods,
-              table_gpr, table_inventory_c2, table_r6]:
+    for f in [fig1, fig2, fig3, fig4, fig5, fig6, fig7, fig8, figS3, figS4, graphical_abstract, table_datasets,
+              table_gates, table_methods, table_gpr, table_inventory_c2, table_r6]:
         f()
         print("done", f.__name__)
     assert sorted(CAPTIONS) == [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
@@ -1139,5 +1400,6 @@ if __name__ == "__main__":
         assert "results/" not in c and "docs/" not in c, k
     (FIG / "captions.json").write_text(json.dumps(CAPTIONS, ensure_ascii=False, indent=1), encoding="utf-8")
     (FIG / "widths.json").write_text(json.dumps(FIG_FRAC, indent=1), encoding="utf-8")
-    for k, (fs, sc, pt) in FONT_CHECK.items():
-        print(f"{k}: smallest font {fs} pt x scale {sc} = {pt} pt printed")
+    for k, (fs, n) in FONT_CHECK.items():
+        print(f"{k}: smallest font {fs} pt at submission size; {n} font sizes; text conflicts: "
+              + ("none" if not OVERLAPS[k] else "; ".join(OVERLAPS[k])))

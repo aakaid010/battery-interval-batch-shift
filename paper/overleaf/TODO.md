@@ -79,6 +79,13 @@ The draft header lines (document titles, the date/author line and the one-line n
 7. **§6.1, "0.977–0.996 over k = 1–8".** This is correct (results/r3/r3\_summary.csv), but no exhibit shows k = 8.
 8. **Feature-list sentence:** build\_tex.py no longer holds its own version; the draft's own wording is printed.
 
+## 4b. Figure restyle (2026-12-24)
+
+- One colour per method in every figure ((a) #2878D8, (i) #F07030, (ii) #707070, (iii) #00B090, (iv) #8C5A2B brown); sentence-case axis labels with $\log_{10}$; figures saved at exactly 7.2 in (multi-panel) or 3.5 in (Figs. 7, 8 and Supplementary Fig. S1) wide, smallest text 7 pt, at most three font sizes. The preprint scales the 7.2 in figures to its 160 mm text block (7 pt prints at about 6.1 pt there; at journal size it is 7 pt).
+- make\_exhibits.py checks every saved figure for text overlapping text, data or reference lines and for text outside the canvas; none remain.
+- Graphical abstract: paper/figures/graphical\_abstract.pdf/.png (5.5 x 2.6 in, 300 dpi), a separate upload file, not in main.pdf or this project.
+- refs.bib: stray "}" after zhang2024batteryml removed.
+
 ## 5. Changes made in this build (2026-12-24, R6 and R7)
 
 - **Drafts:** rebuilt verbatim from the updated `paper/draft/*.md` (contributions, §3.3, §6.1 R6/R7 paragraphs, §7.1, §7.3, §8, §9, abstract).

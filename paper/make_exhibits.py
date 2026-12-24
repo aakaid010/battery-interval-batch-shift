@@ -810,8 +810,8 @@ def fig3():
         ax.set_title(f"{b} held out", loc="left")
         ax.set_xlim(lo_lim, hi_lim); ax.set_ylim(lo_lim, hi_lim); ax.set_aspect("equal")
         ax.grid(color="#eeeeee", lw=0.5, zorder=0)
-        ax.set_xlabel(r"True $\log_{10}$ cycle life")
-    axes[0].set_ylabel(r"Predicted $\log_{10}$ cycle life")
+        ax.set_xlabel(r"True $\mathrm{log}_{10}$ cycle life")
+    axes[0].set_ylabel(r"Predicted $\mathrm{log}_{10}$ cycle life")
     fig.tight_layout()
     for ax, b in zip(axes, BATCHES):
         rr = inr_a[(inr_a.heldout_batch == b) & (inr_a.subset == "in_range")].iloc[0]
@@ -820,8 +820,12 @@ def fig3():
                     transform=ax.transAxes, va="bottom", ha="right", color=INK)
     key = [Line2D([], [], ls="none", marker="o", ms=3.4, color=BLUE, label="covered"),
            Line2D([], [], ls="none", marker="^", ms=3.8, color=BLUE, label="missed"),
-           Line2D([], [], ls="none", marker="o", ms=3.6, mfc="white", mec=OUT, mew=0.8, label="outside range")]
-    axes[0].legend(handles=key, loc="upper left", handletextpad=0.2, borderaxespad=0.3, labelspacing=0.25,
+           (Line2D([], [], ls="none", marker="o", ms=3.6, mfc="white", mec=OUT, mew=0.8),
+            Line2D([], [], ls="none", marker="^", ms=3.8, mfc="white", mec=OUT, mew=0.8))]
+    key_labels = ["covered", "missed", "outside range"]
+    from matplotlib.legend_handler import HandlerTuple
+    axes[0].legend(key, key_labels, handler_map={tuple: HandlerTuple(ndivide=None, pad=0.1)},
+                   loc="upper left", handletextpad=0.2, borderaxespad=0.3, labelspacing=0.25,
                    borderpad=0.2, frameon=False)
     save(fig, "fig3_miscentring")
     CAPTIONS[3] = (
@@ -953,17 +957,25 @@ def fig6():
     # raised until clear of the other labels
     for ax, xb, c, small in bars_drawn:
         lbl = f"{c:.2f}"
-        t = ax.text(xb, c + 0.012, lbl, ha="center", va="bottom", zorder=4)
-        fig.canvas.draw()
-        if not text_conflicts(fig, t):
+        for dy in (0.012, 0.006):
+            t = ax.text(xb, c + dy, lbl, ha="center", va="bottom", zorder=4)
+            fig.canvas.draw()
+            if not text_conflicts(fig, t):
+                break
+            t.remove()
+        else:
+            t = None
+        if t is not None:
+            print("  fig6 label", lbl, "above bar")
             continue
-        t.remove()
-        if not small and c > 0.2:
+        if c > 0.2:
             t = ax.text(xb, c - 0.012, lbl, ha="center", va="top", color="white", zorder=4, gid="inbar")
             fig.canvas.draw()
             if not text_conflicts(fig, t):
+                print("  fig6 label", lbl, "inside bar")
                 continue
             t.remove()
+        print("  fig6 label", lbl, "above the 0.90 line")
         for y in np.arange(max(c, 0.90) + 0.015, 1.17, 0.01):
             t = ax.text(xb, y, lbl, ha="center", va="bottom", zorder=4)
             fig.canvas.draw()
@@ -977,8 +989,7 @@ def fig6():
         "In-range coverage of uncorrected (a) and honest-recalibrated (iii) intervals at k = 5 for each held-out "
         "group of the three confirmation datasets. n, evaluation cells per run. Dashed line, 0.90; dotted line, "
         "0.80. Hatched, lighter bars: groups with fewer than 10 evaluation cells, where one cell moves coverage "
-        "by more than 0.10; ∞, interval infinite in all 100 runs, so no bar is drawn. Where a value label would touch "
-        "a reference line it is placed inside the bar (white) or above the 0.90 line. SNL 15 °C was not evaluable "
+        "by more than 0.10; ∞, interval infinite in all 100 runs, so no bar is drawn. SNL 15 °C was not evaluable "
         "(4 in-range cells).")
 
 

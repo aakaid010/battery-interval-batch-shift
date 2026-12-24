@@ -6,5 +6,7 @@
  "fig5_coverage_vs_width": 0.75,
  "fig6_confirmatory": 1.0,
  "fig7_offset_coverage": 0.75,
- "fig8_power": 0.75
+ "fig8_power": 0.75,
+ "figS3_r6_coverage_vs_k": 1.0,
+ "figS4_r7_p10_gain_vs_s": 1.0
 }

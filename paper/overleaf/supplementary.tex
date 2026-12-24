@@ -51,6 +51,9 @@
 \newunicodechar{−}{\ensuremath{-}}
 \newunicodechar{ŷ}{\ensuremath{\hat{y}}}
 \newunicodechar{σ}{\ensuremath{\sigma}}
+\newunicodechar{τ}{\ensuremath{\tau}}
+\newunicodechar{ρ}{\ensuremath{\rho}}
+\newunicodechar{≈}{\ensuremath{\approx}}
 \newunicodechar{α}{\ensuremath{\alpha}}
 \newunicodechar{δ}{\ensuremath{\delta}}
 \newunicodechar{Σ}{\ensuremath{\Sigma}}
@@ -103,6 +106,8 @@
 \clearpage
 \inputtable{tables/tab4_gpr_vs_split}
 \clearpage
+\inputtable{tables/tabS4_r6_summary}
+\clearpage
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=0.75\linewidth]{figures/fig5_coverage_vs_width.pdf}
@@ -115,6 +120,20 @@
 \includegraphics[width=0.75\linewidth]{figures/fig7_offset_coverage.pdf}
 \caption{Coverage of uncorrected split-conformal intervals (a) predicted from the batch offset, against the observed coverage, for the four held-out MATR batches and the three Tongji groups. Predicted coverage is the share of the source calibration residuals, centred within each source batch or group and shifted by the held-out group's mean offset, that falls within the conformal half-width. Large markers are means over five seeds; small markers are single seeds; the dashed line is the identity and the grey line the 0.90 target. This is a post-hoc decomposition (R5), not an out-of-sample prediction: the offset is measured on the same cells whose coverage is observed. Correlation over seed runs: r = 0.90 (MATR), 0.94 (Tongji).}
 \label{fig:S2}
+\end{figure}
+\clearpage
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/figS3_r6_coverage_vs_k.pdf}
+\caption{Mean coverage of honest recalibration (iii) against the number of labelled cells k in the R6 semi-synthetic simulation, one panel per ratio of batch-offset SD to noise SD (τ/σ). The real MATR LightGBM predictions are kept and the labels replaced by prediction + batch offset + noise, with offsets drawn from N(0, τ²) for the virtual held-out batch and for each of the three source batches, σ = 0.068 $\log_{10}$ units (the within-batch spread of the MATR calibration residuals; MATR itself lies at τ/σ ≈ 1.66), normal or t3 noise and 2,000 virtual held-out batches per scenario. Shaded: the pre-registered band 0.87–0.95; dotted line: 0.90. The pre-registered gate, which required for τ/σ ≤ 2 and k ≥ 5 a mean coverage of (iii) within the band and at least that of (i) and (ii), failed: 16 of 48 scenarios met it. (iii) over-covers at τ/σ ≥ 1 (0.95–0.99) because the simulated source-batch offsets inflate the source quantile, and at k = 8 it falls slightly below (i), because the conformal rank then selects a lower quantile level of the pooled scores.}
+\label{fig:S3}
+\end{figure}
+\clearpage
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/figS4_r7_p10_gain_vs_s.pdf}
+\caption{Gain of honest recalibration (iii) over bias correction (i) in the 10th percentile of coverage across 2,000 virtual held-out batches, against the variability of batch spread s, in the R7 simulation (one panel per number of labelled cells k; 40 evaluation cells). Each batch has its own noise SD σ·exp(s·z), z \textasciitilde{} N(0, 1), on top of the R6 offset model. Solid lines: primary variant, source batches without offsets (identical for every τ/σ); dashed lines: random source offsets as in R6, τ/σ = 0, 1 and 2. R7 was designed after R6, and its gate tolerances were fixed from the R6 values before it ran (at s = 0, |(iii) − (i)| ≤ 0.03 in mean coverage; a gain that does not fall and rises overall from s = 0 to 0.5). The pre-registered gate (primary variant) passed, 48 of 48 checks: at s = 0 the largest difference was 0.027; at s = 0.5, (iii) had mean coverage 0.891–0.920 against 0.862–0.882 for (i), for k ≥ 5.}
+\label{fig:S4}
 \end{figure}
 \clearpage
 

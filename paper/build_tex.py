@@ -31,13 +31,15 @@ FIGFILES = {1: "fig1_design", 2: "fig2_coverage_by_split", 3: "fig3_miscentring"
 # number; make_exhibits.py draws each figure at this printed width and checks its text is at least 7 pt.
 _FRAC = json.loads((PAPER / "figures" / "widths.json").read_text(encoding="utf-8"))
 _FIGNAME = {1: "fig1_design", 2: "fig2_coverage_by_split", 3: "fig3_miscentring", 4: "fig4_coverage_vs_k",
-            5: "fig5_coverage_vs_width", 6: "fig6_confirmatory", 7: "fig7_offset_coverage", 8: "fig8_power"}
+            5: "fig5_coverage_vs_width", 6: "fig6_confirmatory", 7: "fig7_offset_coverage", 8: "fig8_power",
+            9: "figS3_r6_coverage_vs_k", 10: "figS4_r7_p10_gain_vs_s"}
 FIGWIDTH = {n: (r"\linewidth" if _FRAC[f] == 1 else f"{_FRAC[f]:g}\\linewidth") for n, f in _FIGNAME.items()}
 TABFILES = {1: "tab1_datasets", 3: "tab3_methods_k5"}
 # Supplementary Material (separate document); the drafts cite these by their fixed S-numbers.
 # (S-number, file, exhibit number for captions.json / FIGWIDTH)
-SUPP_TABLES = [(1, "tabS1_c2_inventory"), (2, "tab2_gates"), (3, "tab4_gpr_vs_split")]
-SUPP_FIGS = [(1, "fig5_coverage_vs_width", 5), (2, "fig7_offset_coverage", 7)]
+SUPP_TABLES = [(1, "tabS1_c2_inventory"), (2, "tab2_gates"), (3, "tab4_gpr_vs_split"), (4, "tabS4_r6_summary")]
+SUPP_FIGS = [(1, "fig5_coverage_vs_width", 5), (2, "fig7_offset_coverage", 7), (3, "figS3_r6_coverage_vs_k", 9),
+             (4, "figS4_r7_p10_gain_vs_s", 10)]
 FEATURE_CAPTION = "Features computed for each cell from cycles 1\u2013100."
 
 # ---------------------------------------------------------------- citations
@@ -171,6 +173,9 @@ def inline(s):
     # Supplementary exhibits live in another document: fixed S-numbers, plain text
     s = re.sub(r"\bSupplementary (Table|Fig\.) S(\d)\b", lambda m: (
         supp_check(m.group(1), int(m.group(2))), hold("Supplementary " + m.group(1) + "~S" + m.group(2)))[1], s)
+    # a second exhibit in the same reference ("Supplementary Fig. S3 and Table S4")
+    s = re.sub(r"(?<=\x00) and (Table|Fig\.) S(\d)\b", lambda m: (
+        supp_check(m.group(1), int(m.group(2))), " and " + hold(m.group(1) + "~S" + m.group(2)))[1], s)
     s = re.sub(r"\bFig\. (\d)", lambda m: hold(r"Fig.~\ref{fig:" + str(main_fig(int(m.group(1)))) + "}"), s)
     s = re.sub(r"\bTable F\b", lambda m: hold(r"Table~\ref{tab:features}"), s)
     s = re.sub(r"\bTable (\d)", lambda m: hold(r"Table~\ref{tab:" + TABFILES[int(m.group(1))] + "}"), s)
@@ -375,6 +380,9 @@ preamble = r"""\documentclass[preprint,12pt]{elsarticle}
 \newunicodechar{−}{\ensuremath{-}}
 \newunicodechar{ŷ}{\ensuremath{\hat{y}}}
 \newunicodechar{σ}{\ensuremath{\sigma}}
+\newunicodechar{τ}{\ensuremath{\tau}}
+\newunicodechar{ρ}{\ensuremath{\rho}}
+\newunicodechar{≈}{\ensuremath{\approx}}
 \newunicodechar{α}{\ensuremath{\alpha}}
 \newunicodechar{δ}{\ensuremath{\delta}}
 \newunicodechar{Σ}{\ensuremath{\Sigma}}

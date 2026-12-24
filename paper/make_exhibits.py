@@ -32,6 +32,7 @@ TAB.mkdir(parents=True, exist_ok=True)
 
 # validated palette from earlier rounds (figures/r3, figures/conf)
 BLUE, ORANGE, GREEN, GOLD, GREY = "#257de0", "#f47230", "#00b894", "#f2a600", "#6b6b6b"
+PURPLE = "#8e6bbf"  # simulation rounds (R6, R7) in Fig. 1
 INK, MUTED = "#222222", "#666666"
 METHOD_STYLE = {  # key: (label, colour, marker)
     "none": ("(a) no correction", BLUE, "o"),
@@ -63,7 +64,7 @@ TEXTWIDTH_IN = 160 / 25.4
 MIN_PT = 7.0
 FIG_FRAC = {"fig1_design": 1.0, "fig2_coverage_by_split": 1.0, "fig3_miscentring": 1.0, "fig4_coverage_vs_k": 1.0,
             "fig5_coverage_vs_width": 0.75, "fig6_confirmatory": 1.0, "fig7_offset_coverage": 0.75,
-            "fig8_power": 0.75}  # 0.75: single-panel figures
+            "fig8_power": 0.75, "figS3_r6_coverage_vs_k": 1.0, "figS4_r7_p10_gain_vs_s": 1.0}  # 0.75: single-panel figures
 FONT_CHECK = {}  # figure -> (smallest font in the figure, scale at print, smallest printed size)
 
 
@@ -214,9 +215,25 @@ def fig1():
          f"Offset explains (a)'s coverage (MATR\n|diff| {r5a.loc['MATR'].abs_diff.min():.2f}-{r5a.loc['MATR'].abs_diff.max():.2f}); a coverage test"
          f" needs\n>= {r5_stay} evaluation cells per group"),
     ]
+    # R6 and R7 (simulations), from the committed R6/R7 outputs
+    r6 = r6_gate()
+    r7g, r7s = r7_values()
+    p7 = r7s[(r7s.variant == "primary") & (r7s.s == 0.5) & (r7s.k >= 5)]
+    iii7, i7 = p7[p7.method == "iii_honest"].mean_cov, p7[p7.method == "i_bias"].mean_cov
+    rounds += [
+        ("R6", "MATR predictions,\nsimulated labels", "Semi-synthetic simulation: batch\noffset + noise; (a), (i)-(iii)",
+         "tau/sigma <= 2, k >= 5: (iii) mean\ncov. 0.87-0.95 AND >= (i), (ii)", "FAIL",
+         f"{int(r6.ok.sum())} of {len(r6)} scenarios; over-covers at\ntau/sigma >= 1 (source offsets inflate\n"
+         f"the source quantile); below (i) at k = 8"),
+        ("R7", "MATR, Tongji,\nsimulation", "Batch-specific spread added;\ndesigned after R6",
+         "s = 0: |(iii) - (i)| <= 0.03; p10 gain\nrises with s; s = 0.5: (iii) 0.85-0.95", "PASS",
+         f"{int(r7g.ok.sum())} of {len(r7g)} checks; s = 0.5: (iii)\n{iii7.min():.3f}-{iii7.max():.3f}, (i) "
+         f"{i7.min():.3f}-{i7.max():.3f}"),
+    ]
     assert (v.n_finite[v.index == "b2"] == 0).all()
-    phase = {"Pilot": "dev", "R1": "dev", "R2": "dev", "R3": "dev", "Confirmatory": "conf", "R4": "dev", "C2": "conf", "R5": "post"}
-    pcol = {"dev": BLUE, "conf": "#00a383", "post": GREY}
+    phase = {"Pilot": "dev", "R1": "dev", "R2": "dev", "R3": "dev", "Confirmatory": "conf", "R4": "dev", "C2": "conf", "R5": "post",
+             "R6": "sim", "R7": "sim"}
+    pcol = {"dev": BLUE, "conf": "#00a383", "post": GREY, "sim": PURPLE}
     vcol = {"PASS": GREEN, "PASS*": GOLD, "VOID": GREY, "FAIL": "#d64545", "HOLDS†": GOLD, "NOT RUN": GREY, "NO GATE": GREY}
     # Drawn at print width in inch coordinates; text is re-wrapped (wording unchanged) to fit each column.
     W = print_width("fig1_design") - 0.25  # leave room for the save padding
@@ -278,13 +295,179 @@ def fig1():
         "Study design: the pre-registered rounds in the order they were run, with each gate and its verdict. "
         "Blue bars mark development rounds on MATR (169 LFP cells, 4 batches); green bars mark confirmation on "
         "new data, with the protocol or selection rule fixed before any data were opened; the grey bar marks "
-        "post-hoc analyses without a gate (R5). "
+        "post-hoc analyses without a gate (R5); purple bars mark the semi-synthetic simulations (R6, R7), which keep "
+        "the real MATR predictions and simulate the labels. "
         "*R2 passed by 0.004 and was judged not trusted. The R3 pass was voided by an addendum because the gate "
         "had no upper bound. After R3, MATR was frozen as development data; R4 compared baselines on the same "
         "draws and changed no earlier verdict, and R5 added post-hoc analyses that change no result. "
         "†The R4 claim holds under the pre-registered rule, which computes worst-batch coverage over finite "
         f"intervals only; if infinite intervals count as covering, (v) reaches {v.coverage.min():.3f} and the "
-        "claim does not hold.")
+        "claim does not hold. "
+        "R6 failed its gate because the simulated source-batch offsets inflate the source quantile and because (iii) "
+        "had to reach (i) without a tolerance; R7 was designed after R6, with its gate tolerances fixed from the R6 "
+        "values before it ran.")
+
+# ============================================================ R6 and R7 (simulations): Figs. S3, S4 and Table S4
+def r6_summary():
+    return pd.read_csv(RES / "r6" / "r6_summary.csv")
+
+
+def r6_gate():
+    """The R6 gate, recomputed from the committed summary and checked against the recorded verdict."""
+    s = r6_summary()
+    m = s[s.variant == "main"].pivot_table(index=["noise", "tau_sigma", "n_eval", "k"], columns="method",
+                                           values="mean_cov").reset_index()
+    g = m[(m.tau_sigma <= 2) & (m.k >= 5)].copy()
+    g["ok"] = (g.iii_honest >= 0.87) & (g.iii_honest <= 0.95) & (g.iii_honest >= g.i_bias) & (g.iii_honest >= g.ii_recal)
+    assert len(g) == 48 and int(g.ok.sum()) == 16
+    assert "## Gate: **FAIL**" in (RES / "r6" / "r6_report.md").read_text(encoding="utf-8")
+    return g
+
+
+def r7_values():
+    g = pd.read_csv(RES / "r7" / "r7_gate.csv")
+    assert len(g) == 48 and g.ok.all()
+    assert "## Gate (primary variant): **PASS**" in (RES / "r7" / "r7_report.md").read_text(encoding="utf-8")
+    return g, pd.read_csv(RES / "r7" / "r7_summary.csv")
+
+
+def figS3():
+    # Same plot as results/r6/fig_r6_iii_coverage_vs_k (src/r6.py), redrawn from the committed CSV at print size.
+    s = r6_summary()
+    d = s[(s.variant == "main") & (s.method == "iii_honest")]
+    ratios, ks = [0, 0.5, 1, 2, 3], [2, 3, 5, 8, 15]
+    g = r6_gate()
+    sigma = 0.0682
+    log = (RES / "r6" / "run_log.txt").read_text(encoding="utf-8")
+    msig = re.search(r"sigma = ([\d.]+) .*tau_MATR/sigma = ([\d.]+)", log)
+    close(float(msig.group(1)), sigma, 1e-4)
+    matr_ratio = float(msig.group(2))
+    fig, axes = plt.subplots(2, 3, figsize=(print_width("figS3_r6_coverage_vs_k") - 0.2, 4.4), sharey=True)
+    styles = {("Normal", 40): ("#2a6fbb", "-", "o"), ("Normal", 15): ("#2a6fbb", "--", "o"),
+              ("t3", 40): ("#c0392b", "-", "s"), ("t3", 15): ("#c0392b", "--", "s")}
+    lo = min(0.80, float(d.mean_cov.min()) - 0.01)
+    for ax, ratio in zip(axes.flat, ratios):
+        ax.axhspan(0.87, 0.95, color="#2ca02c", alpha=0.12, lw=0)
+        ax.axhline(0.90, color="0.5", lw=0.7, ls=":")
+        for (noise, ne), (col, ls, mk) in styles.items():
+            x = d[(d.tau_sigma == ratio) & (d.noise == noise) & (d.n_eval == ne)].sort_values("k")
+            ax.plot(x.k, x.mean_cov, color=col, ls=ls, marker=mk, ms=3, lw=1.0,
+                    label=f"{'normal' if noise == 'Normal' else 't3'} noise, n_eval = {ne}")
+        ax.set_xscale("log"); ax.set_xticks(ks); ax.set_xticklabels(ks); ax.minorticks_off()
+        ax.set_title(f"τ/σ = {ratio:g}")
+        ax.set_ylim(lo, 1.0)
+        ax.set_xlabel("k (labelled cells)")
+    for ax in axes[:, 0]:
+        ax.set_ylabel("(iii) mean coverage")
+    leg = axes.flat[5]
+    leg.axis("off")
+    h, l = axes.flat[0].get_legend_handles_labels()
+    h.append(plt.Rectangle((0, 0), 1, 1, color="#2ca02c", alpha=0.12, lw=0)); l.append("gate band 0.87-0.95")
+    leg.legend(h, l, loc="center", fontsize=7.5)
+    axes[0, 2].tick_params(labelleft=True)
+    fig.tight_layout()
+    save(fig, "figS3_r6_coverage_vs_k")
+    w = s[(s.variant == "main") & (s.method == "iii_honest") & (s.tau_sigma.isin([1, 2])) & (s.k >= 5)]
+    CAPTIONS[9] = (
+        "Mean coverage of honest recalibration (iii) against the number of labelled cells k in the R6 semi-synthetic "
+        "simulation, one panel per ratio of batch-offset SD to noise SD (τ/σ). "
+        "The real MATR LightGBM predictions are kept and the labels replaced by prediction + batch offset + noise, "
+        "with offsets drawn from N(0, τ²) for the virtual held-out batch and for each of the three source batches, "
+        f"σ = {sigma:.3f} log10 units (the within-batch spread of the MATR calibration residuals; MATR itself lies at "
+        f"τ/σ ≈ {matr_ratio:.2f}), normal or t3 noise and 2,000 virtual held-out batches per scenario. Shaded: the "
+        "pre-registered band 0.87–0.95; dotted line: 0.90. "
+        "The pre-registered gate, which required for τ/σ ≤ 2 and k ≥ 5 a mean coverage of (iii) within the band and at "
+        f"least that of (i) and (ii), failed: {int(g.ok.sum())} of {len(g)} scenarios met it. (iii) over-covers at "
+        f"τ/σ ≥ 1 ({w.mean_cov.min():.2f}–{w.mean_cov.max():.2f}) because the simulated source-batch offsets inflate "
+        "the source quantile, and at k = 8 it falls slightly below (i), because the conformal rank then selects a "
+        "lower quantile level of the pooled scores.")
+
+
+def table_r6():
+    s = r6_summary()
+    s = s[(s.n_eval == 40) & (s.noise == "Normal") & s.tau_sigma.isin([0, 0.5, 1, 2]) & s.k.isin([5, 8])]
+    p = s.pivot_table(index=["variant", "tau_sigma", "k"], columns="method", values=["mean_cov", "p10_cov"])
+    # checks against the values quoted in the R6 report and the manuscript
+    close(p.loc[("main", 0, 5), ("mean_cov", "iii_honest")], 0.899)
+    close(p.loc[("main", 1, 8), ("mean_cov", "iii_honest")], 0.951)
+    close(p.loc[("src_offsets_0", 1, 5), ("mean_cov", "iii_honest")], 0.899)
+    R = []
+    for var, lab in (("main", "Random (gate)"), ("src_offsets_0", "None")):
+        for t in (0, 0.5, 1, 2):
+            for k in (5, 8):
+                x = p.loc[(var, t, k)]
+                R.append([lab, f"{t:g}", k, f"{x['mean_cov', 'i_bias']:.3f}", f"{x['mean_cov', 'ii_recal']:.3f}",
+                          f"{x['mean_cov', 'iii_honest']:.3f}", f"{x['p10_cov', 'iii_honest']:.3f}"])
+    df = pd.DataFrame(R, columns=["Source offsets", "τ/σ", "k", "(i)", "(ii)", "(iii)", "(iii) p10"])
+    head = "\n".join([r" & & & \multicolumn{3}{c}{Mean coverage} & \\", r"\cmidrule(lr){4-6}",
+                      r"Source offsets & $\tau/\sigma$ & $k$ & (i) & (ii) & (iii) & (iii) p10 \\"])
+    body = []
+    for i, r in enumerate(df.itertuples(index=False)):
+        if i == 8:
+            body.append(r"\midrule")
+        body.append(" & ".join(tcell(v) if j else (tcell(v) if i % 8 == 0 else "") for j, v in enumerate(r)) + r" \\")
+    write_table("tabS4_r6_summary", df, "R6 semi-synthetic simulation at k = 5 and k = 8: mean coverage of bias "
+                "correction (i), in-sample recalibration (ii) and honest recalibration (iii), and the 10th percentile "
+                "of coverage of (iii) across virtual held-out batches.",
+                "Normal noise, 40 evaluation cells per virtual held-out batch, 2,000 virtual batches per row; τ/σ: "
+                "ratio of batch-offset SD to within-batch noise SD (σ = 0.068 log10). Random (gate): the three source "
+                "batches also carry offsets drawn from N(0, τ²), the pre-registered model on which the gate failed. "
+                "None: source batches without offsets (secondary variant, not used for the gate); (i)-(iii) then do not "
+                "depend on τ/σ. p10: 10th percentile of coverage across virtual batches.",
+                cols=[("L", 1.6), ("R", 0.6), ("R", 0.4), ("R", 1), ("R", 1), ("R", 1), ("R", 1)], head=head, body=body)
+
+
+def figS4():
+    # Same content as results/r7/fig_r7_p10_gain_vs_s (src/r7.py), redrawn from the committed CSV at print size.
+    g, B = r7_values()
+    ks, svals = [3, 5, 8, 15], [0, 0.25, 0.5]
+    fig, axes = plt.subplots(1, 4, figsize=(print_width("figS4_r7_p10_gain_vs_s") - 0.2, 2.9), sharey=True)
+    for ax, k in zip(axes, ks):
+        ax.axhline(0, color="0.6", lw=0.7)
+        for noise, col, mk in (("Normal", "#2a6fbb", "o"), ("t3", "#c0392b", "s")):
+            nl = "normal" if noise == "Normal" else "t3"
+            for variant, ratios in (("primary", [1]), ("secondary", [0, 1, 2])):
+                for ratio in ratios:
+                    x = B[(B.variant == variant) & (B.noise == noise) & (B.k == k) & (B.tau_sigma == ratio)]
+                    x = x.pivot(index="s", columns="method", values="p10_cov")
+                    if variant == "primary":
+                        # the primary variant does not depend on tau/sigma: check, then draw once
+                        for r2 in (0, 2):
+                            y2 = B[(B.variant == variant) & (B.noise == noise) & (B.k == k) & (B.tau_sigma == r2)]
+                            y2 = y2.pivot(index="s", columns="method", values="p10_cov")
+                            cc = ["i_bias", "ii_recal", "iii_honest"]
+                            assert np.allclose(y2[cc].values, x[cc].values, atol=1e-12)
+                    lab = (f"{nl}, primary" if variant == "primary" else
+                           (f"{nl}, random source offsets" if ratio == 0 else None))
+                    ax.plot(x.index, x.iii_honest - x.i_bias, color=col, ls="-" if variant == "primary" else "--",
+                            marker=mk if variant == "primary" else None, ms=3.5,
+                            lw=1.3 if variant == "primary" else 0.8, alpha=1 if variant == "primary" else 0.6, label=lab)
+        ax.set_title(f"k = {k}"); ax.set_xticks(svals); ax.set_xticklabels(["0", "0.25", "0.5"])
+        ax.set_xlabel("s")
+    axes[0].set_ylabel("p10 coverage gain, (iii) − (i)")
+    h, l = axes[0].get_legend_handles_labels()
+    fig.legend(h, l, loc="upper center", ncol=4, fontsize=7.5, bbox_to_anchor=(0.5, 1.02))
+    fig.tight_layout(rect=(0, 0, 1, 0.9))
+    save(fig, "figS4_r7_p10_gain_vs_s")
+    p = B[(B.variant == "primary") & (B.s == 0.5) & (B.k >= 5)]
+    iii, i_ = p[p.method == "iii_honest"].mean_cov, p[p.method == "i_bias"].mean_cov
+    c1 = g[g.condition == 1].value.abs().max()
+    k5 = B[(B.variant == "primary") & (B.noise == "Normal") & (B.k == 5) & (B.tau_sigma == 1)].pivot(
+        index="s", columns="method", values="p10_cov")
+    gain5 = (k5.iii_honest - k5.i_bias).values
+    close(gain5[1], 0.05); close(gain5[2], 0.10)
+    CAPTIONS[10] = (
+        "Gain of honest recalibration (iii) over bias correction (i) in the 10th percentile of coverage across 2,000 "
+        "virtual held-out batches, against the variability of batch spread s, in the R7 simulation (one panel per "
+        "number of labelled cells k; 40 evaluation cells). "
+        "Each batch has its own noise SD σ·exp(s·z), z ~ N(0, 1), on top of the R6 offset model. Solid lines: primary "
+        "variant, source batches without offsets (identical for every τ/σ); dashed lines: random source offsets as "
+        "in R6, τ/σ = 0, 1 and 2. "
+        "R7 was designed after R6, and its gate tolerances were fixed from the R6 values before it ran (at s = 0, "
+        "|(iii) − (i)| ≤ 0.03 in mean coverage; a gain that does not fall and rises overall from s = 0 to 0.5). "
+        f"The pre-registered gate (primary variant) passed, {int(g.ok.sum())} of {len(g)} checks: at s = 0 the "
+        f"largest difference was {c1:.3f}; at s = 0.5, (iii) had mean coverage {iii.min():.3f}–{iii.max():.3f} "
+        f"against {i_.min():.3f}–{i_.max():.3f} for (i), for k ≥ 5.")
 
 
 # ============================================================ R5 (post hoc): Figures 7 and 8
@@ -947,11 +1130,11 @@ def table_inventory_c2():
 
 
 if __name__ == "__main__":
-    for f in [fig1, fig2, fig3, fig4, fig5, fig6, fig7, fig8, table_datasets, table_gates, table_methods, table_gpr,
-              table_inventory_c2]:
+    for f in [fig1, fig2, fig3, fig4, fig5, fig6, fig7, fig8, figS3, figS4, table_datasets, table_gates, table_methods,
+              table_gpr, table_inventory_c2, table_r6]:
         f()
         print("done", f.__name__)
-    assert sorted(CAPTIONS) == [1, 2, 3, 4, 5, 6, 7, 8]
+    assert sorted(CAPTIONS) == [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     for k, c in CAPTIONS.items():
         assert "results/" not in c and "docs/" not in c, k
     (FIG / "captions.json").write_text(json.dumps(CAPTIONS, ensure_ascii=False, indent=1), encoding="utf-8")

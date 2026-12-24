@@ -5,9 +5,9 @@ Rebuilt on 2026-12-13 from the shortened `paper/draft/*.md` by `paper/build_tex.
 The draft text is converted mechanically. No scientific text was written, rewritten, shortened or added. Everything below is left for the author.
 
 **Size:**
-- main.pdf: 18 pages; supplementary.pdf: 7 pages (Table S2 now runs over two pages).
-- Main text, Introduction to Conclusion: 4,409 words. This counts the draft paragraphs and lists; headings, the feature table, captions, the abstract and the drafting checklist are excluded.
-- Abstract: 242 words (counted by whitespace).
+- main.pdf: 19 pages; supplementary.pdf: 10 pages (Table S2 runs over two pages; Table S4, Figs. S3 and S4 added 2026-12-24).
+- Main text, Introduction to Conclusion: about 4,900 words (4,409 before the 2026-12-24 draft update, which added a net 491 words outside the abstract; not recounted from scratch). The original count covered the draft paragraphs and lists; headings, the feature table, captions, the abstract and the drafting checklist are excluded.
+- Abstract: 259 words (counted by whitespace). **Note:** many journals cap the abstract at 250 words; check the Journal of Energy Storage limit.
 
 ## 1. Open markers in the text (shown in red in the PDF)
 
@@ -79,7 +79,18 @@ The draft header lines (document titles, the date/author line and the one-line n
 7. **§6.1, "0.977–0.996 over k = 1–8".** This is correct (results/r3/r3\_summary.csv), but no exhibit shows k = 8.
 8. **Feature-list sentence:** build\_tex.py no longer holds its own version; the draft's own wording is printed.
 
-## 5. Changes made in this build (2026-12-13, R4 in Table S2)
+## 5. Changes made in this build (2026-12-24, R6 and R7)
+
+- **Drafts:** rebuilt verbatim from the updated `paper/draft/*.md` (contributions, §3.3, §6.1 R6/R7 paragraphs, §7.1, §7.3, §8, §9, abstract).
+- **Fig. 1:** R6 (FAIL) and R7 (PASS) rows added, with purple bars for the simulations; values recomputed from results/r6 and results/r7 and checked against the recorded verdicts. Caption extended.
+- **Supplementary Fig. S3:** R6, (iii) mean coverage against k per tau/sigma (results/r6 figure, redrawn from r6_summary.csv at print size). The caption states that the gate failed and why.
+- **Supplementary Table S4:** R6 at k = 5 and 8, tau/sigma 0, 0.5, 1, 2, Normal noise, n_eval = 40; (i), (ii), (iii) mean coverage and (iii) p10; both source-offset variants.
+- **Supplementary Fig. S4:** R7, p10 gain of (iii) over (i) against s, panels by k (results/r7 figure, redrawn from r7_summary.csv at print size). The caption states that R7 was designed after R6, that its gate tolerances were fixed from R6 values, and that the gate passed.
+- **build\_tex.py:** "Supplementary Fig. S3 and Table S4" now registers both exhibits; τ, ρ and ≈ are mapped for LaTeX.
+
+**Possible inconsistency in the draft (NOT changed, text kept verbatim):** §6.1 says that under a pure offset honest recalibration and bias correction differed by "at most 0.008". That is the largest shortfall of (iii) below (i) among the R6 gate failures (random source offsets). With source offsets set to zero, the R6 differences at k ≥ 5 reach +0.021 (k = 5) and +0.027 under t3 noise, and the next paragraph (R7) says "at most 0.027" for the same s = 0 condition. Consider aligning the two.
+
+## 5b. Changes made in the 2026-12-13 build (R4 in Table S2)
 
 - **Table S2 (gates):** the R4 comparison is added, from results/r4/r4\_report.md ("Verdict under both readings").
   - **Criterion 1, reading A** (worst-batch coverage, finite intervals only, the pre-registered rule): (iii) 0.806 (b3); (v) has no finite interval in b2; (vi) 0.734 (b4); (vi-w) 0.721 (b4). Met.
